@@ -59,7 +59,9 @@ enum Stage: String, CaseIterable, Codable {
     {
       return .oa
     }
-    if s.has("interview invitation|schedule.{0,30}interview|^interview") { return .interview }
+    if s.has("interview invitation|schedule.{0,30}interview|^interview|^round \\d") {
+      return .interview
+    }
     if s.has(
       "thank you for (applying|your application)|application (received|confirmation)|^applied$|received your application"
     ) {
@@ -77,6 +79,11 @@ enum Stage: String, CaseIterable, Codable {
   static let priorStages: [Stage] = [.applied, .oa, .interview, .final, .offer]
   var countsAsInterview: Bool { self == .interview || self == .final || self == .offer }
   var order: Int { Self.allCases.firstIndex(of: self)! }
+}
+// One step of an application's path. Applied is dated by Job.applied, not here.
+struct Step: Codable, Hashable {
+  var stage: Stage
+  var date: Date?
 }
 struct Job: Codable, Identifiable, Hashable {
   var id = UUID()
@@ -109,25 +116,106 @@ struct Job: Codable, Identifiable, Hashable {
       [.day], from: cal.startOfDay(for: applied), to: cal.startOfDay(for: firstReply)
     ).day
   }
+  // Records saved before paths existed only have these two. They are read to build
+  // `steps` and are not written any more.
   var interviewed = false
   var priorStage: Stage?
+  var path: [Step]?
+  // The path the application took. An old record gets only the steps it really knew about:
+  // a rejection with an unknown prior stage is just [Rejected].
+  var steps: [Step] {
+    if let path { return path }
+    guard let stage else { return [] }
+    switch stage {
+    case .pending: return []
+    case .applied: return [Step(stage: .applied)]
+    case .oa, .interview, .final, .offer: return [Step(stage: .applied), Step(stage: stage)]
+    case .rejected:
+      // Older records stored only the interview flag. Absence of that flag
+      // doesn't tell us whether there was an assessment.
+      switch priorStage ?? (interviewed ? .interview : nil) {
+      case nil: return [Step(stage: .rejected)]
+      case .applied?: return [Step(stage: .applied), Step(stage: .rejected)]
+      case let prior?: return [Step(stage: .applied), Step(stage: prior), Step(stage: .rejected)]
+      }
+    }
+  }
   var rejectedAfter: Stage? {
     guard stage == .rejected else { return nil }
-    // Older records stored only the interview flag. Absence of that flag
-    // doesn't tell us whether there was an assessment.
-    return priorStage ?? (interviewed ? .interview : nil)
+    let all = steps
+    return all.count >= 2 ? all[all.count - 2].stage : nil
   }
-  var reachedInterview: Bool {
-    stage?.countsAsInterview == true || rejectedAfter?.countsAsInterview == true
+  var reachedInterview: Bool { steps.contains { $0.stage.countsAsInterview } }
+  // The first interview is plain "Interview", then "Interview 2" and so on.
+  func label(at index: Int) -> String {
+    let all = steps
+    guard all[index].stage == .interview else { return all[index].stage.rawValue }
+    let round = all[...index].filter { $0.stage == .interview }.count
+    return round > 1 ? "Interview \(round)" : "Interview"
   }
   var statusLabel: String {
-    if let rejectedAfter { return rejectedAfter.rawValue + " → Rejected" }
-    return stage?.rawValue ?? ""
+    guard let stage else { return "" }
+    guard let last = steps.indices.last else { return stage.rawValue }
+    if stage == .rejected && last > 0 { return label(at: last - 1) + " → Rejected" }
+    return label(at: last)
+  }
+  // Shown as a tag on board cards from the second round on.
+  var round: Int? {
+    guard stage == .interview, let last = steps.indices.last else { return nil }
+    return steps[...last].filter { $0.stage == .interview }.count
+  }
+  mutating func setPath(_ steps: [Step]) {
+    path = steps
+    stage = steps.last?.stage ?? .pending
+  }
+  // Go to a stage: cut the path back if it was already there, otherwise add it.
+  private static func advance(_ steps: inout [Step], to target: Stage, at date: Date?) {
+    if let i = steps.lastIndex(where: { $0.stage == target }) {
+      steps.removeSubrange((i + 1)...)
+      return
+    }
+    if steps.isEmpty && target != .applied && target != .rejected {
+      steps.append(Step(stage: .applied))
+    }
+    steps.append(Step(stage: target, date: target == .applied ? nil : date))
   }
   mutating func setRejectedAfter(_ previous: Stage?) {
     guard stage == .rejected else { return }
-    priorStage = previous.flatMap { Stage.priorStages.contains($0) ? $0 : nil }
-    interviewed = priorStage?.countsAsInterview == true
+    var all = steps
+    let rejection = all.last?.stage == .rejected ? all.removeLast() : Step(stage: .rejected)
+    if let previous, Stage.priorStages.contains(previous) {
+      // Replace the step before the rejection.
+      if all.last.map({ $0.stage != .applied }) == true { all.removeLast() }
+      if all.isEmpty { all = [Step(stage: .applied)] }
+      if previous != .applied { all.append(Step(stage: previous)) }
+    } else {
+      all = []
+    }
+    setPath(all + [rejection])
+  }
+  // Steps after Applied, for the editor.
+  var followUps: [Step] {
+    let all = steps
+    return all.first?.stage == .applied ? Array(all.dropFirst()) : all
+  }
+  // Offer and Rejected end a path, so only the last one is kept and it goes last.
+  mutating func setFollowUps(_ rows: [Step]) {
+    guard let stage, stage != .pending else { return }
+    let isEnd = { (step: Step) in step.stage == .offer || step.stage == .rejected }
+    let middle = rows.filter { !isEnd($0) && $0.stage != .applied && $0.stage != .pending }
+    setPath([Step(stage: .applied)] + middle + (rows.last(where: isEnd).map { [$0] } ?? []))
+  }
+  var canAddRound: Bool { [.applied, .oa, .interview, .final].contains(stage) }
+  mutating func addRound(at date: Date = Date()) {
+    guard let stage, stage != .pending else { return }
+    var rows = followUps
+    let end = rows.last.map { $0.stage == .offer || $0.stage == .rejected } == true
+    let finish = end ? [rows.removeLast()] : []
+    setFollowUps(rows + [Step(stage: .interview, date: date)] + finish)
+    if !end {
+      changed = date
+      statusChangedAt = date
+    }
   }
   var archivedOpening: Bool?
   var dateCaption: String {
@@ -153,16 +241,20 @@ struct Job: Codable, Identifiable, Hashable {
   }
   mutating func move(_ target: Stage, at date: Date = Date()) {
     guard target != stage else { return }
-    priorStage =
-      target == .rejected ? stage.flatMap { Stage.priorStages.contains($0) ? $0 : nil } : nil
-    interviewed = target.countsAsInterview || priorStage?.countsAsInterview == true
+    var all = steps
+    if all.last?.stage == .rejected { all.removeLast() }
     if target == .pending {
+      all = []
       applied = nil
       response = nil
-    } else if target == .applied {
-      applied = applied ?? date
-      response = nil
+    } else {
+      if target == .applied {
+        applied = applied ?? date
+        response = nil
+      }
+      Self.advance(&all, to: target, at: date)
     }
+    path = all
     stage = target
     changed = date
     statusChangedAt = date
@@ -210,6 +302,7 @@ struct Library: Codable {
           jobs[i].applied = j.applied
           jobs[i].interviewed = j.interviewed
           jobs[i].priorStage = j.priorStage
+          jobs[i].path = j.path
         }
         if j.stage != .pending && jobs[i].applied == nil { jobs[i].applied = j.applied }
         jobs[i].opened = old.opened ?? j.opened
@@ -226,6 +319,7 @@ struct Library: Codable {
         item.applied = old.applied
         item.interviewed = old.interviewed
         item.priorStage = old.priorStage
+        item.path = old.path
         item.response = old.response
         jobs[i] = item
       }

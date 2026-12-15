@@ -80,6 +80,12 @@ enum Panel: Identifiable {
     db.jobs[i].move(stage)
     save("\(db.jobs[i].company) moved to \(stage.rawValue)")
   }
+  func addRound(_ id: UUID) {
+    guard let i = db.jobs.firstIndex(where: { $0.id == id }) else { return }
+    undoJobs = [db.jobs[i]]
+    db.jobs[i].addRound()
+    save("\(db.jobs[i].company) · \(db.jobs[i].statusLabel)")
+  }
   func undo() {
     for j in undoJobs { if let i = db.jobs.firstIndex(where: { $0.id == j.id }) { db.jobs[i] = j } }
     undoJobs = []
