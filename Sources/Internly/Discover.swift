@@ -22,7 +22,7 @@ struct Discover: View {
   @State var pay = ""
   @State var fresh = ""
   @State var layout = "Split"
-  @State var collapsed = Set<String>()
+  @State var expandedCompanies = Set<String>()
   @State var newest = true
   var body: some View {
     let all = store.db.openings
@@ -87,22 +87,22 @@ struct Discover: View {
                   let group = groups[company] ?? []
                   Divider()
                   Button {
-                    if collapsed.contains(company) {
-                      collapsed.remove(company)
+                    if expandedCompanies.contains(company) {
+                      expandedCompanies.remove(company)
                     } else {
-                      collapsed.insert(company)
+                      expandedCompanies.insert(company)
                     }
                   } label: {
                     HStack {
                       Logo(company: company)
                       Text(company).font(.title3.bold())
-                      Text("\(group.count) roles").foregroundStyle(.secondary)
+                      Text(group.count == 1 ? "1 role" : "\(group.count) roles").foregroundStyle(.secondary)
                       Spacer()
                       Image(
-                        systemName: collapsed.contains(company) ? "chevron.right" : "chevron.down")
+                        systemName: expandedCompanies.contains(company) ? "chevron.down" : "chevron.right")
                     }.contentShape(Rectangle())
                   }.buttonStyle(.plain)
-                  if !collapsed.contains(company) {
+                  if expandedCompanies.contains(company) {
                     ForEach(group) { j in
                       Button {
                         store.selected = j.id
