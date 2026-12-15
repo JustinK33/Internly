@@ -99,16 +99,30 @@ func verifyPaths() throws {
     made([]), made([.rejected]), made([.interview, .final, .offer]), made([.oa, .interview, .rejected]),
     made([.oa]), Job(company: "Not", title: "Applied"),
   ])
-  precondition(graph.total == 5 && graph.columns == 5)
+  precondition(graph.total == 5 && graph.columns == 6)
   func count(_ from: String, _ to: String) -> Int {
     graph.links.first { $0.from == from && $0.to == to }?.count ?? 0
   }
-  precondition(count("applications", "noAnswer") == 1 && count("applications", "rejected") == 1)
-  precondition(count("applications", "interview1") == 1 && count("applications", "oa") 
-    == 2)
-  precondition(count("interview1", "final") == 1 && count("final", "offer") == 1)
-  precondition(count("oa", "interview1") == 1 && count("interview1", "rejected") == 1)
-  precondition(count("oa", "progress") == 1)
-  precondition(graph.flow(through: "applications") == 5 && graph.flow(through: "oa") == 2)
-  precondition(graph.nodes.filter { FlowGraph.ends.contains($0.id) }.map(\.label) == ["Offer", "In progress", "No answer", "Rejected"])
+  // Every rejection, from any stage, goes to the one Rejected node.
+  precondition(graph.nodes.filter { $0.kind == "rejected" }.count == 1)
+  precondition(count("applications", "rejected") == 1 && count("interview1", "rejected") == 1)
+  precondition(graph.flow(through: "rejected") == 2)
+  // No reply is In progress, never Rejected. A stage that is still going just ends there.
+  precondition(count("applications", "progress") == 1 && graph.flow(through: "progress") == 1)
+  precondition(graph.links.allSatisfy { $0.to != "progress" || $0.from == "applications" })
+  precondition(count("applications", "interview1") == 1 && count("applications", "oa") == 2)
+  precondition(count("oa", "interview1") == 1 && count("interview1", "final") == 1)
+  precondition(count("final", "offer") == 1)
+  precondition(graph.flow(through: "oa") == 2 && graph.links.filter { $0.from == "oa" }.map(\.count) == [1])
+  precondition(graph.nodes.filter { $0.isEnd }.map(\.column) == [5, 5])
+  // Each application adds exactly one rejection link, so nothing is counted twice.
+  let rejects = graph.links.filter { $0.to == "rejected" }.reduce(0) { $0 + $1.count }
+  precondition(rejects == [made([.rejected]), made([.oa, .interview, .rejected])].count)
+  let replied = FlowGraph(
+    [made([]), made([.rejected]), made([.interview, .final, .offer]), made([.oa])],
+    repliesOnly: true)
+  precondition(replied.total == 3 && replied.all == 4)
+  precondition(!replied.nodes.contains { $0.kind == "progress" })
+  precondition(replied.nodes.first { $0.id == "applications" }?.label == "Replied")
+  precondition(replied.flow(through: "applications") == 3)
 }
