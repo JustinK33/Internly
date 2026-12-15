@@ -106,16 +106,23 @@ enum Importer {
       guard !company.isEmpty, !title.isEmpty else { return nil }
       let applied = date(get("dateapplied", "applied"))
       let status = get("status", "stage")
+      // "Applied → OA → Interview → Rejected" is a whole path.
+      let parts = status.components(separatedBy: "→").map(\.clean)
+      let chain = parts.count > 1 ? parts.compactMap(Stage.parse) : []
       let stage: Stage =
-        status.key == "ghosted"
-        ? .applied : (Stage.parse(status) ?? (applied == nil ? .pending : .applied))
+        chain.count == parts.count
+        ? chain.last!
+        : status.key == "ghosted"
+          ? .applied : (Stage.parse(status) ?? (applied == nil ? .pending : .applied))
       var job = Job(
         company: company, title: title, link: get("applicationlink", "link", "url"),
         location: get("location"), session: get("session", "season"), pay: get("pay"),
         opened: date(get("dateopened", "opened")), stage: stage, applied: applied,
         changed: applied ?? Date(), interviewed: stage.countsAsInterview)
       if stage.isReply { job.response = date(get("firstresponse", "replydate", "responsedate")) }
-      if stage == .rejected {
+      if chain.count == parts.count {
+        job.setFollowUps(chain.map { Step(stage: $0) })
+      } else if stage == .rejected {
         let prior = get("stagebeforerejection", "priorstage", "rejectedafter")
         let prefix = status.components(separatedBy: "→").dropLast().last?.clean
         job.setRejectedAfter(Stage.parse(prior.isEmpty ? prefix ?? "" : prior))

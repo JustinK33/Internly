@@ -36,6 +36,7 @@ struct Overview: View {
                 }.prefix(4)))
           }
         } else {
+          FlowChart(apps: apps)
           VStack(alignment: .leading, spacing: 12) {
             HStack {
               Text("Reached interview").font(.title2.bold())

@@ -88,6 +88,11 @@ struct Applications: View {
                           Image(systemName: "ellipsis").foregroundStyle(.secondary)
                         }
                         Text(j.title).lineLimit(2)
+                        if let round = j.round, round > 1 {
+                          Text("Round \(round)").font(.caption.bold()).padding(.horizontal, 7)
+                            .padding(.vertical, 2).foregroundStyle(Stage.interview.color)
+                            .background(Stage.interview.color.opacity(0.18), in: Capsule())
+                        }
                         HStack {
                           Text(j.session)
                           Spacer()
@@ -98,6 +103,10 @@ struct Applications: View {
                       .contextMenu {
                         ForEach(Stage.allCases, id: \.self) { s in
                           Button(s.rawValue) { store.move(j.id, s) }
+                        }
+                        if j.canAddRound {
+                          Divider()
+                          Button("Add interview round") { store.addRound(j.id) }
                         }
                       }
                   }
@@ -198,17 +207,15 @@ private struct ApplicationStatus: View {
   var body: some View {
     Menu(job.statusLabel) {
       if job.stage == .rejected {
-        Section("Stage before rejection") {
-          ForEach(Stage.priorStages, id: \.self) { stage in
-            Button(stage.rawValue + " → Rejected") {
-              updateHistory(stage)
-            }
-          }
-          Button("Unknown") { updateHistory(nil) }
-        }
+        Button("Edit path…") { store.panel = .edit(job) }
         Menu("Return to active") { stages }
       } else {
         stages
+        if job.canAddRound {
+          Divider()
+          Button("Add interview round") { store.addRound(job.id) }
+        }
+        Button("Edit path…") { store.panel = .edit(job) }
       }
     }
   }
@@ -219,14 +226,6 @@ private struct ApplicationStatus: View {
         Button(stage.rawValue) { store.move(job.id, stage) }
       }
     }
-  }
-
-  private func updateHistory(_ stage: Stage?) {
-    var updated = job
-    updated.setRejectedAfter(stage)
-    store.undoJobs = [job]
-    store.put(updated)
-    store.message = job.company + " · " + updated.statusLabel
   }
 }
 
@@ -248,19 +247,7 @@ struct Editor: View {
         {
           ForEach(Stage.allCases, id: \.self) { Text($0.rawValue) }
         }
-        if job.stage == .rejected {
-          Picker(
-            "Stage before rejection",
-            selection: Binding(
-              get: { job.rejectedAfter }, set: { job.setRejectedAfter($0) }
-            )
-          ) {
-            Text("Unknown").tag(Stage?.none)
-            ForEach(Stage.priorStages, id: \.self) { stage in
-              Text(stage.rawValue).tag(Optional(stage))
-            }
-          }
-        }
+        if job.stage != nil && job.stage != .pending { pathSection }
         date(job.archivedOpening == true ? "Open by" : "Opened", value: $job.opened).onChange(
           of: job.opened
         ) { _, _ in job.archivedOpening = nil }
@@ -284,7 +271,75 @@ struct Editor: View {
           job.company.clean.isEmpty || job.title.clean.isEmpty
             || (job.hasReply && job.response != nil && job.firstReply == nil))
       }
-    }.padding().frame(width: 520, height: 560).onDisappear { store.importEvent = nil }
+    }.padding().frame(width: 520, height: 680).onDisappear { store.importEvent = nil }
+  }
+  private func edit(_ change: (inout [Step]) -> Void) {
+    var rows = job.followUps
+    change(&rows)
+    job.setFollowUps(rows)
+  }
+  private var pathSection: some View {
+    let rows = job.followUps
+    let offset = job.steps.count - rows.count
+    return Section("Path") {
+      Text("Applied").foregroundStyle(.secondary)
+      ForEach(rows.indices, id: \.self) { i in
+        HStack {
+          Picker(
+            "",
+            selection: Binding(
+              get: { i < rows.count ? rows[i].stage : .oa }, set: { v in edit { $0[i].stage = v } })
+          ) {
+            ForEach([Stage.oa, .interview, .final, .offer, .rejected], id: \.self) {
+              Text($0.rawValue)
+            }
+          }.labelsHidden().frame(width: 140)
+          if rows[i].stage == .interview, job.label(at: i + offset) != "Interview" {
+            Text(job.label(at: i + offset)).foregroundStyle(.secondary)
+          }
+          Spacer()
+          Toggle(
+            "Date",
+            isOn: Binding(
+              get: { rows[i].date != nil },
+              set: { on in edit { $0[i].date = on ? Date() : nil } })
+          ).toggleStyle(.checkbox).labelsHidden()
+          if let when = rows[i].date {
+            DatePicker(
+              "", selection: Binding(get: { when }, set: { v in edit { $0[i].date = v } }),
+              displayedComponents: .date
+            ).labelsHidden().frame(width: 110)
+          }
+          Button {
+            edit { $0.swapAt(i, i - 1) }
+          } label: {
+            Image(systemName: "chevron.up")
+          }.disabled(i == 0)
+          Button {
+            edit { $0.swapAt(i, i + 1) }
+          } label: {
+            Image(systemName: "chevron.down")
+          }.disabled(i == rows.count - 1)
+          Button {
+            edit { $0.remove(at: i) }
+          } label: {
+            Image(systemName: "trash")
+          }
+        }.buttonStyle(.borderless)
+      }
+      Menu("Add step") {
+        ForEach([Stage.oa, .interview, .final], id: \.self) { stage in
+          Button(stage == .interview ? "Interview" : stage.rawValue) {
+            edit { $0.append(Step(stage: stage)) }
+          }
+        }
+        if !rows.contains(where: { $0.stage == .offer || $0.stage == .rejected }) {
+          Divider()
+          Button("Offer") { edit { $0.append(Step(stage: .offer)) } }
+          Button("Rejected") { edit { $0.append(Step(stage: .rejected)) } }
+        }
+      }
+    }
   }
   func date(_ title: String, value: Binding<Date?>) -> some View {
     HStack {

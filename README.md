@@ -53,6 +53,11 @@ Use Company and Role/Team as headers, with optional Application Link, Date Opene
 Use full dates such as `2026-10-06` to avoid guessing the year.
 
 Move cards between stages or edit a row in Table view.
+Each application keeps its path, such as Applied, OA, Interview, Interview 2, Final round, Offer.
+Paths differ per application, so one can skip the OA and another can have three interview rounds.
+Use Edit path in a card or status menu to add, reorder, date or remove steps, or Add interview round for the next round.
+A status written as `Applied → OA → Interview → Rejected` in an imported sheet becomes a path.
+Analytics shows how all your applications flowed through their paths.
 The rejected list keeps the stage reached before rejection, so an interview still counts even if the application ends in rejection.
 The activity heatmap uses submission dates.
 Click a green square to see that day's applications.
