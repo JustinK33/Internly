@@ -25,28 +25,43 @@ extension Stage {
     }
   }
 }
+extension NSImage {
+  // A dark mark on a transparent background disappears into the dark theme.
+  var isDark: Bool {
+    guard let data = tiffRepresentation, let pixels = NSBitmapImageRep(data: data) else {
+      return false
+    }
+    var light = 0.0, count = 0.0
+    for x in 0..<pixels.pixelsWide {
+      for y in 0..<pixels.pixelsHigh {
+        guard let c = pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), c.alphaComponent > 0.5
+        else { continue }
+        light += 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent
+        count += 1
+      }
+    }
+    return count > 0 && light / count < 0.25
+  }
+}
 struct Logo: View {
   var company: String
   var size: CGFloat = 32
+  @State private var image: NSImage?
   var body: some View {
-    let domains = [
-      "Ramp": "ramp.com", "Stripe": "stripe.com", "Figma": "figma.com", "Datadog": "datadoghq.com",
-      "Notion": "notion.so", "Linear": "linear.app", "OpenAI": "openai.com",
-      "Cloudflare": "cloudflare.com", "Google": "google.com", "Meta": "meta.com",
-      "Microsoft": "microsoft.com", "Apple": "apple.com", "Amazon": "amazon.com",
-      "Vercel": "vercel.com", "Airbnb": "airbnb.com", "Coinbase": "coinbase.com",
-      "Discord": "discord.com", "Robinhood": "robinhood.com", "Duolingo": "duolingo.com",
-      "Databricks": "databricks.com", "MongoDB": "mongodb.com",
-    ]
-    let url = domains[company].flatMap { URL(string: "https://" + $0 + "/favicon.ico") }
-    AsyncImage(url: url) { phase in
-      if let image = phase.image {
-        image.resizable().scaledToFit()
+    Group {
+      if let image {
+        Image(nsImage: image).resizable().scaledToFit()
       } else {
         Text(company.prefix(1).uppercased()).font(.system(size: size * 0.55, weight: .bold))
       }
-    }.frame(width: size, height: size).background(Color.white.opacity(0.08)).clipShape(
-      RoundedRectangle(cornerRadius: size / 5))
+    }.frame(width: size, height: size).background(
+      image?.isDark == true ? Color.white : Color.white.opacity(0.08)
+    ).clipShape(
+      RoundedRectangle(cornerRadius: size / 5)
+    ).task(id: company) {
+      image = nil
+      if let file = await Logos.shared.fetch(company) { image = NSImage(contentsOf: file) }
+    }
   }
 }
 @main struct InternlyApp: App {

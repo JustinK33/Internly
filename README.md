@@ -68,7 +68,18 @@ To enable mail updates, configure Gmail in Apple Mail and enter its Mail account
 Grant macOS Automation permission when prompted.
 The app reads subjects, message IDs, and received dates through Apple Mail and processes them locally.
 Review uncertain matches using the bell icon.
-Employer feeds, posting checks, and company icon downloads require network access.
+Employer feeds, posting checks, and company logo downloads require network access.
+
+## Company logos
+
+For logos, company names go to Clearbit and their domains go to Google.
+Icons are cached in the `logos` folder next to `state.json`.
+To fix a wrong or missing one, add `{"Company name": "domain.com"}` to `domains.json` beside that folder and delete the cached PNG.
+To fetch logos for every application you already track, run the following command.
+
+```bash
+./Scripts/logos.sh
+```
 
 ## Test
 
