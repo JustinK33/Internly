@@ -1,0 +1,122 @@
+import SwiftUI
+import UserNotifications
+
+struct Preferences: View {
+  @Bindable var store: Store
+  @Environment(\.dismiss) var dismiss
+  @AppStorage("mail") var mail = false
+  @AppStorage("account") var account = ""
+  @AppStorage("alerts") var alerts = false
+  @AppStorage("background") var background = true
+  var body: some View {
+    VStack {
+      HStack {
+        Text("Settings").font(.title.bold())
+        Spacer()
+        Button("Done") {
+          store.save()
+          dismiss()
+        }.keyboardShortcut(.defaultAction)
+      }
+      Form {
+        Section("Background") {
+          Toggle("Keep Internly in the menu bar", isOn: $background)
+          Toggle("Notify me for each new opening", isOn: $alerts).onChange(of: alerts) { _, on in
+            if on {
+              Task {
+                alerts =
+                  (try? await UNUserNotificationCenter.current().requestAuthorization(options: [
+                    .alert, .sound,
+                  ])) ?? false
+              }
+            }
+          }
+          Text(
+            "Checks every 15 minutes while Internly is running and your Mac is awake. The first scan is silent."
+          ).foregroundStyle(.secondary)
+        }
+        Section("Gmail via Apple Mail") {
+          Text(
+            "Use the account name shown in Mail. Only message subjects, IDs and dates are read from All Mail or Inbox. Matches stay on this Mac."
+          ).foregroundStyle(.secondary)
+          TextField("Mail account name", text: $account).onChange(of: account) { _, _ in
+            mail = false
+            store.db.synced = nil
+          }
+          Toggle("Sync every 10 minutes", isOn: $mail).disabled(account.clean.isEmpty)
+          HStack {
+            Button("Sync now") { Task { await store.sync() } }
+            Button("Scan history") { Task { await store.sync(history: true) } }
+            if store.syncing { ProgressView().controlSize(.small) }
+          }.disabled(account.clean.isEmpty || store.syncing)
+          if let d = store.db.synced { Text("Last sync \(d.formatted())") }
+        }
+        Section("Public employer boards") {
+          Text("One board per line. Use greenhouse, ashby or lever. Example: lever:zoox:Zoox.")
+            .foregroundStyle(.secondary)
+          TextEditor(text: $store.db.boards).font(.body.monospaced()).frame(height: 125)
+          Text(store.db.lastReport).font(.caption).textSelection(.enabled)
+          HStack {
+            Button("Save and refresh") {
+              store.save()
+              Task { await store.scan() }
+            }.disabled(store.scanning)
+            Button("Restore dismissed (\(store.db.jobs.filter(\.hidden).count))") {
+              for i in store.db.jobs.indices { store.db.jobs[i].hidden = false }
+              store.save()
+            }
+          }
+        }
+      }.formStyle(.grouped)
+    }.padding().frame(width: 600, height: 680).onDisappear { store.save() }
+  }
+}
+struct Review: View {
+  @Bindable var store: Store
+  @Environment(\.dismiss) var dismiss
+  var body: some View {
+    VStack {
+      HStack {
+        Text("Review mail updates").font(.title2.bold())
+        Spacer()
+        Button("Done") { dismiss() }
+      }
+      if store.db.review.isEmpty {
+        ContentUnavailableView(
+          "Nothing to review", systemImage: "checkmark.circle",
+          description: Text("Uncertain recruiting messages appear here after Gmail sync."))
+      } else {
+        List(store.db.review) { event in
+          VStack(alignment: .leading) {
+            Text(event.subject).bold()
+            Text(event.date.short + " · " + event.stage.rawValue).foregroundStyle(.secondary)
+            HStack {
+              Menu("Match application") {
+                ForEach(store.db.jobs) { j in
+                  Button(j.company + " · " + j.title + " · " + j.session) {
+                    var updated = j
+                    updated.recordMail(event)
+                    store.undoJobs = [j]
+                    store.put(updated)
+                    finish(event)
+                  }
+                }
+              }
+              Button("New application") {
+                var j = Job(company: "", title: "")
+                j.recordMail(event)
+                store.panel = .edit(j)
+                store.importEvent = event.id
+              }
+              Button("Ignore") { finish(event) }
+            }
+          }.padding(.vertical, 5)
+        }
+      }
+    }.padding().frame(width: 560, height: 500)
+  }
+  func finish(_ event: MailEvent) {
+    store.db.review.removeAll { $0.id == event.id }
+    store.save()
+  }
+}

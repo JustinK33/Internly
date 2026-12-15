@@ -1,0 +1,246 @@
+import SwiftUI
+
+struct FilterMenu: View {
+  var name: String
+  var options: [String]
+  @Binding var value: String
+  var body: some View {
+    Menu {
+      Button("All") { value = "" }
+      ForEach(options, id: \.self) { s in Button(s) { value = s } }
+    } label: {
+      Text(value.isEmpty ? name : value).lineLimit(1)
+    }.fixedSize()
+  }
+}
+struct Discover: View {
+  @Bindable var store: Store
+  @State var role = ""
+  @State var session = ""
+  @State var work = ""
+  @State var city = ""
+  @State var pay = ""
+  @State var fresh = ""
+  @State var layout = "Split"
+  @State var collapsed = Set<String>()
+  @State var newest = true
+  var body: some View {
+    let all = store.db.openings
+    let jobs = all.filter { j in
+      store.filter(j) && (role.isEmpty || Rules.category(j.title) == role)
+        && (session.isEmpty || session == j.session) && (work.isEmpty || work == j.mode)
+        && (city.isEmpty || city == j.location)
+        && (pay.isEmpty || (pay == "Undisclosed") == j.pay.contains("undisclosed"))
+        && (fresh.isEmpty
+          || Date().timeIntervalSince(j.opened ?? j.seen) < Double(
+            Int(fresh.prefix(while: { $0.isNumber })) ?? 0) * 86400)
+    }.sorted { a, b in
+      let first = a.opened ?? a.seen
+      let second = b.opened ?? b.seen
+      return newest ? first > second : first < second
+    }
+    let current = jobs.first { $0.id == store.selected } ?? jobs.first
+    VStack(alignment: .leading, spacing: 16) {
+      HStack {
+        Text("Discover").heading()
+        Spacer()
+        if store.scanning {
+          Text(store.progress).foregroundStyle(.secondary)
+          ProgressView().controlSize(.small)
+        }
+        Text("\(jobs.count) openings").foregroundStyle(.secondary).help(store.db.lastReport)
+        Button {
+          Task { await store.scan() }
+        } label: {
+          Label("Refresh", systemImage: "arrow.clockwise")
+        }.disabled(store.scanning)
+      }
+      HStack {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack {
+            FilterMenu(name: "Role", options: Rules.categories.map(\.0), value: $role)
+            FilterMenu(name: "Session", options: Set(all.map(\.session)).sorted(), value: $session)
+            FilterMenu(
+              name: "Work type", options: ["Remote", "Hybrid", "Onsite", "Unspecified"],
+              value: $work)
+            FilterMenu(name: "Location", options: Set(all.map(\.location)).sorted(), value: $city)
+            FilterMenu(name: "Pay", options: ["Disclosed", "Undisclosed"], value: $pay)
+            FilterMenu(
+              name: "Freshness", options: ["1 day", "3 days", "7 days", "14 days"], value: $fresh)
+          }.padding(.vertical, 3)
+        }
+        Picker("", selection: $layout) {
+          ForEach(["Split", "Table", "Cards"], id: \.self) { Text($0) }
+        }.pickerStyle(.segmented).frame(width: 230)
+      }
+      if let current {
+        if layout == "Split" {
+          HStack(spacing: 0) {
+            ScrollView {
+              LazyVStack(alignment: .leading, spacing: 12) {
+                Button(newest ? "↓ Newest first" : "↑ Oldest first") { newest.toggle() }
+                  .buttonStyle(.plain)
+                let groups = Dictionary(grouping: jobs, by: \.company)
+                let companies = jobs.filter { groups[$0.company]?.first?.id == $0.id }.map(
+                  \.company)
+                ForEach(companies, id: \.self) { company in
+                  let group = groups[company] ?? []
+                  Divider()
+                  Button {
+                    if collapsed.contains(company) {
+                      collapsed.remove(company)
+                    } else {
+                      collapsed.insert(company)
+                    }
+                  } label: {
+                    HStack {
+                      Logo(company: company)
+                      Text(company).font(.title3.bold())
+                      Text("\(group.count) roles").foregroundStyle(.secondary)
+                      Spacer()
+                      Image(
+                        systemName: collapsed.contains(company) ? "chevron.right" : "chevron.down")
+                    }.contentShape(Rectangle())
+                  }.buttonStyle(.plain)
+                  if !collapsed.contains(company) {
+                    ForEach(group) { j in
+                      Button {
+                        store.selected = j.id
+                      } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                          Text(j.title).font(.headline)
+                          Text(j.location + " · " + j.mode)
+                          Text(j.session + " · " + j.pay)
+                          HStack {
+                            Text(j.dateLabel)
+                            if Date().timeIntervalSince(j.opened ?? j.seen) < 86400 {
+                              Text(j.opened == nil ? "Newly found" : "New").bold()
+                            }
+                          }.foregroundStyle(.secondary)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(
+                          j.id == current.id ? Color.rim : .clear,
+                          in: RoundedRectangle(cornerRadius: 7)
+                        ).contentShape(Rectangle())
+                      }.buttonStyle(.plain)
+                    }
+                  }
+                }
+              }.padding(18)
+            }.frame(minWidth: 340, idealWidth: 410, maxWidth: 480)
+            Divider()
+            ScrollView { JobDetails(store: store, job: current).padding(26) }.id(current.id).frame(
+              maxWidth: .infinity)
+          }.box(0)
+        } else {
+          ScrollView {
+            LazyVGrid(
+              columns: layout == "Cards"
+                ? [GridItem(.adaptive(minimum: 285))] : [GridItem(.flexible())]
+            ) {
+              ForEach(jobs) { j in
+                Button {
+                  store.selected = j.id
+                  layout = "Split"
+                } label: {
+                  let structure =
+                    layout == "Cards"
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 9))
+                    : AnyLayout(HStackLayout(spacing: 14))
+                  structure {
+                    HStack {
+                      Logo(company: j.company)
+                      Text(j.company).bold()
+                    }
+                    Text(j.title)
+                    Spacer()
+                    Text(j.location)
+                    Text(j.session)
+                    Text(j.pay)
+                    Text(j.dateLabel).foregroundStyle(.secondary)
+                  }.frame(maxWidth: .infinity, alignment: .leading).box()
+                }.buttonStyle(.plain)
+              }
+            }
+          }
+        }
+      } else {
+        ContentUnavailableView {
+          Label(
+            store.scanning ? "Checking employer boards…" : "No matching openings",
+            systemImage: "magnifyingglass")
+        } description: {
+          Text(
+            store.db.lastReport.isEmpty
+              ? "Only paid US internships and co-ops with confirmed future sessions appear here."
+              : store.db.lastReport)
+        } actions: {
+          Button("Reset filters") {
+            role = ""
+            session = ""
+            work = ""
+            city = ""
+            pay = ""
+            fresh = ""
+            store.search = ""
+          }
+          Button("Manage sources") { store.panel = .settings }
+        }
+      }
+    }
+  }
+}
+struct JobDetails: View {
+  let store: Store, job: Job
+  var body: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      HStack {
+        Logo(company: job.company, size: 46)
+        Text(job.company).font(.title2.bold())
+      }
+      Text(job.title).heading()
+      HStack {
+        Button("Apply ↗") { Task { await store.apply(job) } }.buttonStyle(.borderedProminent).tint(
+          .white
+        ).foregroundStyle(.black)
+        Button("✓ Mark applied") { store.move(job.id, .applied) }
+        Button("× Dismiss") {
+          store.undoJobs = [job]
+          var j = job
+          j.hidden = true
+          store.put(j)
+          store.message = "Opening dismissed"
+        }
+      }.controlSize(.large)
+      Divider()
+      Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 16) {
+        GridRow {
+          Text("Location").foregroundStyle(.secondary)
+          Text(job.location)
+          Text("Work type").foregroundStyle(.secondary)
+          Text(job.mode)
+        }
+        GridRow {
+          Text("Session").foregroundStyle(.secondary)
+          Text(job.session)
+          Text("Pay").foregroundStyle(.secondary)
+          Text(job.pay)
+        }
+        GridRow {
+          Text(job.dateCaption).foregroundStyle(.secondary)
+          Text((job.opened ?? job.seen).short)
+          Text("Job ID").foregroundStyle(.secondary)
+          Text(job.req).lineLimit(1).truncationMode(.middle)
+        }
+      }
+      Divider()
+      if job.archivedOpening == true {
+        Text(
+          "The listing was already open on this date according to the Simplify archive. Its exact opening date is unknown."
+        ).font(.callout).foregroundStyle(.secondary)
+      }
+      if let url = job.posting.web { Link("Employer posting ↗", destination: url) }
+      Text("About the role").font(.title2.bold())
+      Text(job.details).lineSpacing(4).textSelection(.enabled)
+    }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
