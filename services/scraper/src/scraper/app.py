@@ -27,7 +27,6 @@ from scraper.models import (
     SourcesRequest,
     Stats,
 )
-from scraper.simplify import LINE as SIMPLIFY
 from scraper.simplify import Feed
 from scraper.store import Store
 
@@ -193,7 +192,7 @@ def create_app(
             simplify = asyncio.create_task(
                 scheduler.loop(
                     read_simplify,
-                    lambda: store.last_read(SIMPLIFY),
+                    lambda: None,  # read at every start: the filters may have changed
                     config.simplify_interval,
                 )
             )

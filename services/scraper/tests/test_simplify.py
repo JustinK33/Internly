@@ -88,6 +88,41 @@ def test_what_is_kept(changes: dict[str, Any], kept: bool) -> None:
     assert (simplify.candidate(row(**changes)) is not None) is kept
 
 
+@pytest.mark.parametrize(
+    ("title", "wanted"),
+    [
+        ("Software Engineer Intern", True),
+        ("Machine Learning Engineer Intern", True),
+        ("Quantitative Research Intern", True),
+        ("Quantitative Developer Intern", True),
+        ("Data Analyst Intern", True),
+        ("Data Analytics Intern", True),
+        ("Data Science Intern", True),
+        ("Web Development Engineer Intern", True),
+        ("Software Engineer Co-op", True),
+        # what the screenshots showed
+        ("RBII Team Analysis Intern", False),
+        ("Summer Intern - Regional Planning", False),
+        # the rest of what the list files under Software or Data
+        ("GIS Intern", False),
+        ("GIS Data Analyst Co-op", False),
+        ("GIS AI Data Engineer Co-op", False),
+        ("Risk Intern", False),
+        ("Global Retail Client Experience Intern", False),
+        ("Casino Marketing Analytics & AI Automation Intern", False),
+        ("Foot Locker Technology Intern - iOS Mobile Engineering", False),
+        ("Vehicle Firmware Content Integration Engineer Intern", False),
+        ("Hardware Data Analyst Intern", False),
+        ("Sales Data Analyst Intern", False),
+        ("Senior Software Engineer", False),  # not an internship
+        ("Data Analyst", False),
+        ("", False),
+    ],
+)
+def test_the_title_has_to_be_a_role_the_app_wants(title: str, wanted: bool) -> None:
+    assert (simplify.candidate(row(title=title)) is not None) is wanted
+
+
 def test_remote_listings_say_so() -> None:
     entry = simplify.candidate(row(locations=["Remote in USA"]))
     assert entry is not None and entry.posting.mode == "Remote"
@@ -97,18 +132,23 @@ def kept(rows: list[dict[str, Any]], now: datetime = NOW) -> list[tuple[str, str
     web = FakeWeb()
     served(web, rows)
     result = asyncio.run(simplify.Feed().read(web.http(), now))
-    return sorted((p.title, p.session) for p in result.jobs)
+    return sorted((p.link.rsplit("/", 1)[-1], p.session) for p in result.jobs)
+
+
+def named(name: str, **changes: Any) -> dict[str, Any]:  # noqa: ANN401
+    """A listing told apart by the last part of its link."""
+    return row(url=f"https://jobs.example.com/{name}", **changes)
 
 
 def test_the_session_is_the_earliest_term_in_the_window() -> None:
     rows = [
-        row(title="a", terms=["Summer 2027"]),
-        row(title="b", terms=["Fall 2027", "Summer 2027", "Spring 2027"]),
-        row(title="c", terms=["Fall 2026"]),  # already started
-        row(title="d", terms=["Summer 2026", "Winter 2027"]),  # one past term, one coming
-        row(title="e", terms=["N/A"]),
-        row(title="f", terms=[]),
-        row(title="g", terms=["Winter 2028"]),  # more than a year away
+        named("a", terms=["Summer 2027"]),
+        named("b", terms=["Fall 2027", "Summer 2027", "Spring 2027"]),
+        named("c", terms=["Fall 2026"]),  # already started
+        named("d", terms=["Summer 2026", "Winter 2027"]),  # one past term, one coming
+        named("e", terms=["N/A"]),
+        named("f", terms=[]),
+        named("g", terms=["Winter 2028"]),  # more than a year away
     ]
     assert kept(rows) == [
         ("a", "Summer 2027"),
@@ -119,7 +159,7 @@ def test_the_session_is_the_earliest_term_in_the_window() -> None:
 
 def test_the_window_moves_with_the_date() -> None:
     rows = [
-        row(title=t, terms=[t])
+        named(t.replace(" ", "-"), terms=[t])
         for t in (
             "Winter 2027",
             "Spring 2027",
@@ -131,13 +171,13 @@ def test_the_window_moves_with_the_date() -> None:
         )
     ]
     in_december = [t for t, _ in kept(rows, NOW)]
-    assert in_december == ["Fall 2027", "Spring 2027", "Summer 2027", "Winter 2027"]
+    assert in_december == ["Fall-2027", "Spring-2027", "Summer-2027", "Winter-2027"]
     april = datetime(2027, 4, 1, 12, tzinfo=UTC)
     assert [t for t, _ in kept(rows, april)] == [
-        "Fall 2027",
-        "Spring 2028",
-        "Summer 2027",
-        "Winter 2028",
+        "Fall-2027",
+        "Spring-2028",
+        "Summer-2027",
+        "Winter-2028",
     ]
 
 
@@ -186,7 +226,7 @@ def test_an_unchanged_file_is_not_downloaded_again() -> None:
 
 def test_a_changed_file_replaces_what_was_kept() -> None:
     web = FakeWeb()
-    served(web, [row(), row(title="Second", url="https://jobs.example.com/b")], '"v1"')
+    served(web, [row(), named("b")], '"v1"')
     feed = simplify.Feed()
     http = web.http()
     assert len(asyncio.run(feed.read(http, NOW)).jobs) == 2
@@ -374,3 +414,15 @@ def test_interval_zero_never_reads_the_list(tmp_path: Path) -> None:
 
         time.sleep(0.2)
     assert simplify.URL not in web.requests
+
+
+def test_the_list_is_read_at_every_start_even_if_it_was_read_a_minute_ago(tmp_path: Path) -> None:
+    web = FakeWeb()
+    served(web, [row()])
+    db = tmp_path / "s.db"
+    store = Store(db)
+    store.apply([BoardResult(simplify.LINE, ok=True)], datetime.now(UTC))  # read just now
+    store.close()
+    config = Config(db=db, interval=0, host_rps=0, simplify_interval=3600)
+    with TestClient(create_app(client=web.client(), boards=[], config=config)):
+        wait_for(lambda: simplify.URL in web.requests)

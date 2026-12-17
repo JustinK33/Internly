@@ -27,6 +27,11 @@ URL = (
 CATEGORIES = {"Software", "AI/ML/Data", "Quant", "Software Engineering"}
 DEGREES = {"Bachelor's", "Associate's"}  # a listing with none named is open to anyone
 
+# Simplify's own category is loose (it files planning and retail roles under Software), so the
+# title must also pass the boards' rules. Data analyst and web development titles are kept too.
+_EXTRA = r"data (analy(st|tics)|scien)|web (dev|engineer)"
+_NOT = r"\b(gis|geospatial)\b"  # mapping roles are not what this app is for
+
 _STATES = (
     "alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|"
     "hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|"
@@ -62,6 +67,9 @@ def candidate(row: dict[str, Any]) -> Entry | None:
     if row.get("active") is not True or row.get("is_visible") is False:
         return None
     if row.get("category") not in CATEGORIES:
+        return None
+    title_text = str(row.get("title") or "")
+    if not rules.wanted(title_text, _EXTRA) or rules.has(_NOT, title_text):
         return None
     degrees = row.get("degrees") or []
     if degrees and not DEGREES.intersection(degrees):

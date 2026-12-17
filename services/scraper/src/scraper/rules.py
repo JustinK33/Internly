@@ -43,6 +43,18 @@ _CATEGORIES = [
 ]
 
 
+def wanted(title: str, extra: str) -> bool:
+    """A title the boards would keep, or an internship title that matches `extra` and is not one
+    of the excluded kinds (mobile, embedded, hardware, sales, ...)."""
+    if category(title) is not None:
+        return True
+    return (
+        has(r"\b(intern(ship|s)?|co[ -]?op)\b", title)
+        and not has(_EXCLUDED_TITLE, title)
+        and has(extra, title)
+    )
+
+
 def category(title: str) -> str | None:
     if not has(r"\b(intern(ship|s)?|co[ -]?op)\b", title) or has(_EXCLUDED_TITLE, title):
         return None

@@ -288,13 +288,6 @@ class Store:
             built_in=True,
         )
 
-    def last_read(self, line: str) -> datetime | None:
-        with self._lock:
-            row = self._db.execute(
-                "SELECT last_ok FROM board_state WHERE line = ?", (line,)
-            ).fetchone()
-        return _moment(row[0]) if row else None
-
     def purge(self, now: datetime) -> int:
         """Forget postings that were removed a while ago, so the database does not grow forever."""
         with self._tx() as db:
