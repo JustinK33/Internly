@@ -426,3 +426,13 @@ def test_the_list_is_read_at_every_start_even_if_it_was_read_a_minute_ago(tmp_pa
     config = Config(db=db, interval=0, host_rps=0, simplify_interval=3600)
     with TestClient(create_app(client=web.client(), boards=[], config=config)):
         wait_for(lambda: simplify.URL in web.requests)
+
+
+def test_the_first_scan_of_the_boards_is_first_even_after_the_simplify_list_was_stored(
+    store: Store,
+) -> None:
+    store.apply([read(posting("a"))], NOW)  # the Simplify list arrives first
+    first = store.apply([read(posting("b", source=A), line=A)], NOW)
+    assert first.first_scan is True
+    second = store.apply([read(posting("b", source=A), line=A)], NOW)
+    assert second.first_scan is False

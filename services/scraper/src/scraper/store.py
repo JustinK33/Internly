@@ -179,7 +179,13 @@ class Store:
     def apply(self, results: Sequence[BoardResult], now: datetime) -> Applied:
         stamp = _text(now)
         with self._tx() as db:
-            first = db.execute("SELECT 1 FROM jobs LIMIT 1").fetchone() is None
+            # The first time these sources are stored. Another source may have been stored before.
+            lines = [r.line for r in results]
+            marks = ",".join("?" * len(lines))
+            first = (
+                db.execute(f"SELECT 1 FROM jobs WHERE board IN ({marks}) LIMIT 1", lines).fetchone()
+                is None
+            )
             new = removed = 0
             for result in results:
                 if result.skipped:

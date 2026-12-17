@@ -191,9 +191,9 @@ func verifyServiceClient() async throws {
     ],
   ])
   let progress = Box()
-  let scan = try await client.scan(pollEvery: .milliseconds(1)) { done, total in
+  guard case .done(let scan) = try await client.scan(pollEvery: .milliseconds(1), progress: { done, total in
     progress.items.append("\(done)/\(total)")
-  }
+  }) else { preconditionFailure("the scan should be done") }
   precondition(progress.items == ["0/3", "1/3"], "\(progress.items)")
   precondition(scan.run.status == "done" && scan.run.checked == 120 && scan.run.failed == ["Gone"])
   precondition(scan.jobs.count == 1)
@@ -211,9 +211,35 @@ func verifyServiceClient() async throws {
     "POST /v1/runs": [(202, run("r3", "running"))],
     "GET /v1/runs/r3": [(200, run("r3", "running"))],
   ])
-  await fails(.failed("the scan took too long")) {
-    _ = try await client.scan(pollEvery: .milliseconds(1), maxWait: .milliseconds(30)) { _, _ in }
-  }
+  // A scan that stops moving is given up on quietly: no error, and the service carries on
+  let stalled = try await client.scan(pollEvery: .milliseconds(1), stall: .milliseconds(30)) { _, _ in }
+  guard case .stalled = stalled else { preconditionFailure("a stuck scan should stall") }
+
+  // No network: the service made no run
+  Stub.reset([
+    "POST /v1/runs": [(202, run("r4", "offline"))],
+  ])
+  let offline = try await client.scan(pollEvery: .milliseconds(1)) { _, _ in }
+  guard case .offline = offline else { preconditionFailure("offline should be reported") }
+
+  // The status route
+  Stub.reset([
+    "GET /v1/status": [
+      (
+        200,
+        """
+        {"running":true,"done":2,"total":9,"offline":false,"lastSuccessAt":"2026-12-17T10:00:00Z",
+         "lastRun":\(run("r5", "done"))}
+        """
+      )
+    ]
+  ])
+  let status = try await client.status()
+  precondition(status.running && status.done == 2 && status.total == 9 && status.offline == false)
+  precondition(status.lastRun?.id == "r5" && status.lastSuccessAt != nil)
+  Stub.reset(["GET /v1/status": [(200, #"{"running":false,"done":0,"total":0}"#)]])
+  let idle = try await client.status()
+  precondition(!idle.running && idle.offline == nil && idle.lastRun == nil)
   Stub.reset(failure: .cannotConnectToHost)
   await fails(.unreachable) { _ = try await client.scan(pollEvery: .milliseconds(1)) { _, _ in } }
 

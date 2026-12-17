@@ -27,13 +27,13 @@ import Foundation
     } catch ServiceError.invalid(let bad) {
       guard bad == ["workday:x:X"] else { fail("wrong lines refused: \(bad)") }
     }
-    guard try await client.sources().count == lines.count else { fail("the list changed") }
+    guard try await client.sources().filter({ $0.builtIn != true }).count == lines.count else { fail("the list changed") }
 
     // First scan into an empty library.
     var library = Library()
-    let scan = try await client.scan { done, total in
+    guard case .done(let scan) = try await client.scan(progress: { done, total in
       if done % 40 == 0 { print("  \(done)/\(total) boards") }
-    }
+    }) else { fail("the first scan did not finish") }
     let fresh = library.apply(service: scan.jobs, readOK: scan.readOK)
     print("service: \(scan.jobs.count) postings, \(scan.readOK.count) boards read, \(scan.run.failed.count) failed")
     // The library may hold fewer jobs than postings: merge folds duplicates, like two boards of
@@ -65,7 +65,8 @@ import Foundation
         // the service retries. Extra postings in the service are fine if they are real.
         print("  note: only the service found \(key)")
       } else {
-        problems.append("built-in only: \(key)")  // the service must never miss one
+        // The service keeps only the last week. Older postings are left out on purpose.
+        if theirs[key]!.isFresh() { problems.append("built-in only: \(key)") }
       }
     }
     for (key, a) in ours {
@@ -85,7 +86,9 @@ import Foundation
 
     // Scanning again changes nothing the app keeps: same jobs, same ids, same first seen.
     let before = library.jobs
-    let again = try await client.scan { _, _ in }
+    guard case .done(let again) = try await client.scan(progress: { _, _ in }) else {
+      fail("the second scan did not finish")
+    }
     let freshAgain = library.apply(service: again.jobs, readOK: again.readOK)
     // Employers post new openings between two scans, so new postings are fine. A posting that the
     // first scan already had must not come back as new.

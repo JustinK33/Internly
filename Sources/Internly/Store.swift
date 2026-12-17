@@ -34,6 +34,8 @@ enum Panel: Identifiable {
   var importEvent: String?
   let service = ServiceProcess.bundled()
   var serviceNote = ""
+  var scanNote = ""  // how the scanning is going, shown on the openings line
+  var importedRun: String?  // the last service run whose postings were taken in
   var boardsSynced = false
   let sweeper = LogoSweeper()
   private let file: URL
@@ -44,6 +46,9 @@ enum Panel: Identifiable {
       forName: NSApplication.willTerminateNotification, object: nil, queue: .main
     ) { [service] _ in MainActor.assumeIsolated { service.shutdownNow() } }
     file = DataFolder.root.appending(path: "state.json")
+    NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+    ) { [weak self] _ in Task { @MainActor in await self?.afterWake() } }
     if FileManager.default.fileExists(atPath: file.path) {
       do {
         db = try JSONDecoder().decode(Library.self, from: Data(contentsOf: file))

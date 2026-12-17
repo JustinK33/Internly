@@ -197,7 +197,9 @@ extension Store {
     Task {
       while !Task.isCancelled {
         cleanUp()
-        if Date().timeIntervalSince(db.lastScan ?? .distantPast) >= 900 { await scan() }
+        // The service keeps its own schedule, so with it the app only takes what it finished.
+        let handled = ServiceSettings.enabled ? await refreshFromService() : false
+        if !handled && Date().timeIntervalSince(db.lastScan ?? .distantPast) >= 900 { await scan() }
         if UserDefaults.standard.bool(forKey: "mail")
           && Date().timeIntervalSince(db.synced ?? .distantPast) >= 600
         {

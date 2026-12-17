@@ -33,6 +33,37 @@ struct ServiceScan {
   var boardsRead: Int  // company boards read, not counting the built-in Simplify list
 }
 
+struct ServiceStatus: Decodable {
+  var running: Bool
+  var done: Int, total: Int
+  var offline: Bool?
+  var lastRun: RunInfo?
+  var lastSuccessAt: Date?
+}
+
+enum ScanOutcome {
+  case done(ServiceScan)
+  case stalled  // stopped moving: it goes on in the service and is picked up later
+  case offline  // no network, so nothing was scanned
+}
+
+// Decides when to stop waiting for a scan that is not moving. The caller hands it the time from a
+// clock that stops while the Mac sleeps, so sleeping can never look like a stall.
+struct ScanWatcher {
+  var limit: Duration
+  private var done = -1
+  private var moved: SuspendingClock.Instant?
+  init(limit: Duration = .seconds(120)) { self.limit = limit }
+  mutating func stalled(done now: Int, at instant: SuspendingClock.Instant) -> Bool {
+    guard let moved, now == done else {
+      done = now
+      moved = instant
+      return false
+    }
+    return moved.duration(to: instant) >= limit
+  }
+}
+
 struct BoardList {
   var sources: [SourceInfo]
   var isDefault: Bool  // still the list the service started with
@@ -97,21 +128,12 @@ struct ServiceClient {
     try decode(RunInfo.self, from: await send("GET", "/v1/runs/\(id)"))
   }
 
-  // Start a scan, or join the one running, and wait for it. `progress` gets boards done and total.
-  func scan(
-    pollEvery: Duration = .milliseconds(500), maxWait: Duration = .seconds(600),
-    progress: @Sendable (Int, Int) async -> Void
-  ) async throws -> ServiceScan {
-    var run = try await startRun()
-    let clock = ContinuousClock()
-    let deadline = clock.now.advanced(by: maxWait)
-    while run.status == "running" {
-      await progress(run.done, run.total)
-      guard clock.now < deadline else { throw ServiceError.failed("the scan took too long") }
-      try await Task.sleep(for: pollEvery)
-      run = try await self.run(run.id)
-    }
-    guard run.status == "done" else { throw ServiceError.failed(run.error ?? "the scan failed") }
+  func status() async throws -> ServiceStatus {
+    try decode(ServiceStatus.self, from: await send("GET", "/v1/status", timeout: 5))
+  }
+
+  // What a finished run left behind: its postings, and which boards it read.
+  func collect(_ run: RunInfo) async throws -> ServiceScan {
     let live = try await jobs()
     // A board counts only if it was read during this scan. Older reads say nothing about it now.
     // The Simplify list is read on its own, slower schedule, so a read in the last 5 hours counts.
@@ -122,6 +144,28 @@ struct ServiceClient {
     return ServiceScan(
       run: run, jobs: live, readOK: Set(read.map(\.line)),
       boardsRead: read.filter { $0.builtIn != true }.count)
+  }
+
+  // Start a scan, or join the one running, and wait for it. `progress` gets boards done and total.
+  // It gives up waiting only when the scan stops moving, judged on a clock that stands still while
+  // the Mac sleeps, so a sleep in the middle of a scan is not a stall. The scan carries on in the
+  // service either way.
+  func scan(
+    pollEvery: Duration = .seconds(1), stall: Duration = .seconds(120),
+    clock: SuspendingClock = SuspendingClock(),
+    progress: @Sendable (Int, Int) async -> Void
+  ) async throws -> ScanOutcome {
+    var run = try await startRun()
+    var watcher = ScanWatcher(limit: stall)
+    while run.status == "running" {
+      await progress(run.done, run.total)
+      if watcher.stalled(done: run.done, at: clock.now) { return .stalled }
+      try await Task.sleep(for: pollEvery)
+      run = try await self.run(run.id)
+    }
+    if run.status == "offline" { return .offline }
+    guard run.status == "done" else { throw ServiceError.failed(run.error ?? "the scan failed") }
+    return .done(try await collect(run))
   }
 
   private func send(_ method: String, _ path: String, body: Data? = nil, timeout: Double = 20)

@@ -19,35 +19,82 @@ enum ServiceSettings {
 }
 
 extension Store {
-  // True if the service took care of the scan, including when it answered with an error.
-  // False if it could not be reached, so the built-in scanner should run instead.
+  // True if the service took care of the scan, including when it is slow, offline or failed: that
+  // is a note on the openings line, never a popup. False if it could not be reached, so the
+  // built-in scanner should run instead.
   func scanWithService() async -> Bool {
     guard let client = await serviceClient() else { return false }
     await syncBoards(with: client)
-    let initial = db.lastScan == nil
     do {
-      let result = try await client.scan { done, count in
+      let outcome = try await client.scan { done, count in
         await MainActor.run { self.progress = "\(done)/\(count) boards" }
       }
-      let fresh = db.apply(service: result.jobs, readOK: result.readOK)
-      db.lastScan = Date()
-      let visible = db.openings
-      let matched = visible.filter { result.readOK.contains($0.source) }.count
-      db.lastReport =
-        "\(result.run.checked) postings checked across \(result.boardsRead) boards. \(matched) unique matches."
-      if !result.run.failed.isEmpty {
-        db.lastReport += " Unavailable: " + result.run.failed.sorted().joined(separator: ", ")
+      switch outcome {
+      case .done(let result):
+        scanNote = ""
+        await take(result, from: client)
+      case .stalled: scanNote = "The scan is slow. It carries on and shows up when it is done."
+      case .offline: scanNote = "Offline. It will try again in a minute."
       }
-      save()
-      sweepLogos()
-      if !initial && !result.run.firstScan { await notify(fresh, visible: visible) }
       return true
     } catch ServiceError.unreachable {
       return false
     } catch {
-      self.error = "The scraper service could not scan. \(error.localizedDescription)"
+      scanNote = "The last scan failed. It will try again."
       return true
     }
+  }
+
+  // Between scans: take what the service has finished since the last time, and say how it is
+  // doing. The service keeps its own schedule, so this never starts a scan. False if there is no
+  // service to ask, and the built-in scanner should keep the list up to date instead.
+  func refreshFromService() async -> Bool {
+    guard !scanning, let client = await serviceClient() else { return false }
+    do {
+      let status = try await client.status()
+      if status.offline == true {
+        scanNote = "Offline. It will try again in a minute."
+      } else if status.lastRun?.status == "failed" {
+        scanNote = "The last scan failed. It will try again."
+      } else {
+        scanNote = ""
+      }
+      if let run = status.lastRun, run.status == "done", run.id != importedRun {
+        await take(try await client.collect(run), from: client)
+      }
+      return true
+    } catch ServiceError.unreachable {
+      return false
+    } catch {
+      scanNote = "The scraper service did not answer. It will try again."
+      return true
+    }
+  }
+
+  private func take(_ result: ServiceScan, from client: ServiceClient) async {
+    let initial = db.lastScan == nil
+    importedRun = result.run.id
+    let fresh = db.apply(service: result.jobs, readOK: result.readOK)
+    db.lastScan = Date()
+    let visible = db.openings
+    let matched = visible.filter { result.readOK.contains($0.source) }.count
+    db.lastReport =
+      "\(result.run.checked) postings checked across \(result.boardsRead) boards. \(matched) unique matches."
+    if !result.run.failed.isEmpty {
+      db.lastReport += " Unavailable: " + result.run.failed.sorted().joined(separator: ", ")
+    }
+    save()
+    sweepLogos()
+    if !initial && !result.run.firstScan { await notify(fresh, visible: visible) }
+  }
+
+  // After the Mac wakes: wait for the network, take what the service has, and ask for a scan if the
+  // list has gone stale.
+  func afterWake() async {
+    _ = await Network.isUp(within: 30)
+    guard ServiceSettings.enabled else { return }
+    _ = await refreshFromService()
+    if Date().timeIntervalSince(db.lastScan ?? .distantPast) >= 900 { await scan() }
   }
 
   // The service Internly runs itself, or the one at the address under Advanced.

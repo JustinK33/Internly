@@ -48,6 +48,7 @@ struct Discover: View {
           Text(store.progress).foregroundStyle(.secondary)
           ProgressView().controlSize(.small)
         }
+        if !store.scanNote.isEmpty { Text(store.scanNote).foregroundStyle(.orange).font(.callout) }
         Text("\(jobs.count) openings").foregroundStyle(.secondary).help(store.db.lastReport)
         Button {
           Task { await store.scan() }
