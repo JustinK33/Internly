@@ -177,7 +177,7 @@ enum Panel: Identifiable {
     }
   }
   func apply(_ job: Job) async {
-    if !job.source.isEmpty {
+    if job.needsCheck {
       guard await Scanner.verify(job) else {
         error = "The application could not be verified. Refresh to check availability."
         return

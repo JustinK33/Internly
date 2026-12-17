@@ -75,6 +75,12 @@ func verifyFreshness() {
   let again2 = try? JSONDecoder().decode(Library.self, from: JSONEncoder().encode(stamped))
   precondition(again2?.lastCleanup == stamped.lastCleanup)
 
+  // Only company boards are checked before opening the apply page
+  var board = opening("b"); board.source = "greenhouse:a:A"
+  var listed = opening("l"); listed.source = "simplify:summer2027"
+  precondition(board.needsCheck && !listed.needsCheck && listed.isFromList && !board.isFromList)
+  precondition(!opening("none").needsCheck, "a job added by hand has nothing to check")
+
   // The service's built in source is not part of the editable board list
   let sources = Data(
     #"{"sources":[{"line":"greenhouse:a:A","jobs":1,"builtIn":false},{"line":"simplify:summer2027","jobs":9,"builtIn":true}]}"#.utf8)

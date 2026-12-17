@@ -235,6 +235,10 @@ struct Job: Codable, Identifiable, Hashable {
   var dateLabel: String { dateCaption + " " + (opened ?? seen).short }
   // Only the last week is kept. An opening counts from the day it was posted, or first seen.
   static let freshFor: TimeInterval = 7 * 86400
+  // Postings from the Simplify list link to any employer site, so the page check that works for
+  // Greenhouse, Lever and Ashby cannot pass for them. The list's own `active` flag is their check.
+  var isFromList: Bool { source.hasPrefix("simplify:") }
+  var needsCheck: Bool { !source.isEmpty && !isFromList }
   var postedAt: Date { opened ?? seen }
   func isFresh(_ now: Date = Date()) -> Bool { now.timeIntervalSince(postedAt) <= Self.freshFor }
   var available: Bool {
