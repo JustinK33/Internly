@@ -87,3 +87,13 @@ def test_default_boards_are_valid_and_unique() -> None:
     boards = default_boards()
     assert len(boards) > 100 and len(set(boards)) == len(boards)
     assert all(parse_board(line) is not None for line in boards)
+
+
+def test_scan_keeps_the_result_of_every_board() -> None:
+    web = FakeWeb()
+    feed(web, "ashby:good:Good", [])
+    scan = run(web, ["ashby:good:Good", "ashby:bad:Bad", "nonsense"])
+    by_line = {r.line: r for r in scan.boards}
+    assert set(by_line) == {"ashby:good:Good", "ashby:bad:Bad", "nonsense"}
+    assert by_line["ashby:good:Good"].ok
+    assert not by_line["ashby:bad:Bad"].ok and not by_line["nonsense"].ok

@@ -23,6 +23,7 @@ class Scan:
     success: set[str] = field(default_factory=set)
     failed: list[str] = field(default_factory=list)
     checked: int = 0
+    boards: list[BoardResult] = field(default_factory=list)  # one per board, in finish order
 
 
 async def _board(http: Http, line: str, now: datetime, dated: frozenset[str]) -> BoardResult:
@@ -52,6 +53,7 @@ async def run(
         nonlocal done
         async with gate:
             result = await _board(http, line, now, dated)
+        scan.boards.append(result)
         scan.jobs += result.jobs
         scan.checked += result.checked
         if result.ok:

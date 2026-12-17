@@ -71,6 +71,30 @@ class RunStatus(BaseModel):
     checked: int = 0  # feed entries looked at
     jobs: int = 0  # eligible postings found
     failed: list[str] = []  # boards that could not be read
+    new: int = 0  # postings seen for the first time
+    removed: int = 0  # postings that left a board that was read successfully
+    first_scan: bool = Field(default=False, alias="firstScan")  # nothing was stored before
     error: str | None = None
     started_at: Timestamp = Field(alias="startedAt")
     finished_at: Timestamp | None = Field(default=None, alias="finishedAt")
+
+
+class Source(BaseModel):
+    """A board on the list, with how its last reads went."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    line: str  # `platform:slug:Company`
+    jobs: int = 0  # postings currently on it
+    last_ok: Timestamp | None = Field(default=None, alias="lastOk")
+    last_error: str | None = Field(default=None, alias="lastError")
+    last_error_at: Timestamp | None = Field(default=None, alias="lastErrorAt")
+
+
+class Sources(BaseModel):
+    version: int = 1
+    sources: list[Source] = []
+
+
+class SourcesRequest(BaseModel):
+    boards: list[str]
