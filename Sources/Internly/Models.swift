@@ -1,5 +1,15 @@
 import Foundation
 
+// Where Internly keeps its files. INTERNLY_DATA names another folder, so the app can run against
+// test data without touching your own.
+enum DataFolder {
+  static var root: URL {
+    if let value = getenv("INTERNLY_DATA"), !String(cString: value).isEmpty {
+      return URL(fileURLWithPath: String(cString: value), isDirectory: true)
+    }
+    return URL.applicationSupportDirectory.appending(path: "Internly")
+  }
+}
 extension String {
   var clean: String { trimmingCharacters(in: .whitespacesAndNewlines) }
   var key: String {

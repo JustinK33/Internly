@@ -19,3 +19,14 @@ before-*.json
 *.xlsx
 *.eml
 *.mbox
+
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+*.db
+*.db-wal
+*.db-shm

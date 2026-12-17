@@ -1,0 +1,1881 @@
+{
+  "canonical" : [
+    {
+      "in" : "https://job-boards.greenhouse.io/figma/jobs/5551234#app",
+      "out" : "https://job-boards.greenhouse.io/figma/jobs/5551234"
+    },
+    {
+      "in" : "https://boards.greenhouse.io/figma/jobs/5551234?gh_src=abc",
+      "out" : "https://boards.greenhouse.io/figma/jobs/5551234"
+    },
+    {
+      "in" : "https://jobs.lever.co/zoox/abc-123/apply",
+      "out" : "https://jobs.lever.co/zoox/abc-123"
+    },
+    {
+      "in" : "https://jobs.lever.co/zoox/abc-123?lever-source=LinkedIn&utm_source=x",
+      "out" : "https://jobs.lever.co/zoox/abc-123"
+    },
+    {
+      "in" : "https://jobs.ashbyhq.com/notion/uuid/application",
+      "out" : "https://jobs.ashbyhq.com/notion/uuid"
+    },
+    {
+      "in" : "https://example.com/a/b/?b=2&a=1",
+      "out" : "https://example.com/a/b?a=1&b=2"
+    },
+    {
+      "in" : "https://example.com/a?src=1&ref=2&keep=3",
+      "out" : "https://example.com/a?keep=3"
+    },
+    {
+      "in" : "http://example.com/insecure",
+      "out" : ""
+    },
+    {
+      "in" : "ftp://x.com",
+      "out" : ""
+    },
+    {
+      "in" : "not a url",
+      "out" : ""
+    },
+    {
+      "in" : "",
+      "out" : ""
+    },
+    {
+      "in" : "  https://example.com/trim  ",
+      "out" : "https://example.com/trim"
+    },
+    {
+      "in" : "https://EXAMPLE.com/Path",
+      "out" : "https://EXAMPLE.com/Path"
+    },
+    {
+      "in" : "https://example.com/apply/",
+      "out" : "https://example.com"
+    },
+    {
+      "in" : "https://example.com/applyx",
+      "out" : "https://example.com/applyx"
+    },
+    {
+      "in" : "https://example.com/?q=a%20b&z=%C3%A9",
+      "out" : "https://example.com?q=a%20b&z=%C3%A9"
+    },
+    {
+      "in" : "https://example.com",
+      "out" : "https://example.com"
+    },
+    {
+      "in" : "https://example.com/",
+      "out" : "https://example.com"
+    },
+    {
+      "in" : "https://example.com/jobs?utm_campaign=x",
+      "out" : "https://example.com/jobs"
+    },
+    {
+      "in" : "https://example.com/a?b=1&b=0",
+      "out" : "https://example.com/a?b=1&b=0"
+    },
+    {
+      "in" : "https://example.com/a/apply/application",
+      "out" : "https://example.com/a/apply"
+    },
+    {
+      "in" : "https://example.com:8443/x",
+      "out" : "https://example.com:8443/x"
+    },
+    {
+      "in" : "https://user@example.com/x",
+      "out" : "https://user@example.com/x"
+    },
+    {
+      "in" : "https://example.com/x?trackingId=1",
+      "out" : "https://example.com/x"
+    },
+    {
+      "in" : "https://example.com/x?TrackingID=1",
+      "out" : "https://example.com/x"
+    },
+    {
+      "in" : "https:///nohost",
+      "out" : ""
+    },
+    {
+      "in" : "https://example.com/a b",
+      "out" : "https://example.com/a%20b"
+    },
+    {
+      "in" : "https://example.com/x?a=1&a=2&A=3",
+      "out" : "https://example.com/x?A=3&a=1&a=2"
+    },
+    {
+      "in" : "https://example.com/x?a=&b",
+      "out" : "https://example.com/x?a=&b"
+    },
+    {
+      "in" : "https://example.com/x?utm_=1&keep=1",
+      "out" : "https://example.com/x?keep=1"
+    },
+    {
+      "in" : "https://example.com/x/apply?ref=1",
+      "out" : "https://example.com/x"
+    },
+    {
+      "in" : "https://example.com/x?q=1+2",
+      "out" : "https://example.com/x?q=1+2"
+    },
+    {
+      "in" : "https://example.com//double//slash//",
+      "out" : "https://example.com//double//slash/"
+    },
+    {
+      "in" : "https://example.com/x?redirect=https%3A%2F%2Fother.com%2Fa%26b&k=v",
+      "out" : "https://example.com/x?k=v&redirect=https://other.com/a%26b"
+    },
+    {
+      "in" : "https://example.com/x?a=%2B1",
+      "out" : "https://example.com/x?a=+1"
+    },
+    {
+      "in" : "https://example.com/x?a=b%3Dc",
+      "out" : "https://example.com/x?a=b%3Dc"
+    },
+    {
+      "in" : "https://example.com/p%20q/apply",
+      "out" : "https://example.com/p%20q"
+    },
+    {
+      "in" : "https://example.com/x?",
+      "out" : "https://example.com/x"
+    },
+    {
+      "in" : "https://example.com/x?#frag",
+      "out" : "https://example.com/x"
+    },
+    {
+      "in" : "https://example.com/x?a=1#frag",
+      "out" : "https://example.com/x?a=1"
+    },
+    {
+      "in" : "https://example.com/x?%75tm_source=1&k=1",
+      "out" : "https://example.com/x?k=1"
+    },
+    {
+      "in" : "https://example.com/x?a=%zz",
+      "out" : "https://example.com/x?a=%25zz"
+    },
+    {
+      "in" : "https://example.com/x?a=é",
+      "out" : "https://example.com/x?a=%C3%A9"
+    },
+    {
+      "in" : "https://example.com/café/apply",
+      "out" : "https://example.com/caf%C3%A9"
+    },
+    {
+      "in" : "https://example.com/x?b=2&a=1&c",
+      "out" : "https://example.com/x?a=1&b=2&c"
+    },
+    {
+      "in" : "https://[::1]/x",
+      "out" : "https://[::1]/x"
+    },
+    {
+      "in" : "https://example.com./x",
+      "out" : "https://example.com./x"
+    },
+    {
+      "in" : "https://example.com/x;params?a=1",
+      "out" : "https://example.com/x;params?a=1"
+    },
+    {
+      "in" : "https://example.com/x?a=1;b=2",
+      "out" : "https://example.com/x?a=1;b%3D2"
+    },
+    {
+      "in" : "https://example.com/x?a=v%20",
+      "out" : "https://example.com/x?a=v%20"
+    },
+    {
+      "in" : "https://example.com/x?a=v%21",
+      "out" : "https://example.com/x?a=v!"
+    },
+    {
+      "in" : "https://example.com/x?a=v%22",
+      "out" : "https://example.com/x?a=v%22"
+    },
+    {
+      "in" : "https://example.com/x?a=v%24",
+      "out" : "https://example.com/x?a=v$"
+    },
+    {
+      "in" : "https://example.com/x?a=v%25",
+      "out" : "https://example.com/x?a=v%25"
+    },
+    {
+      "in" : "https://example.com/x?a=v%26",
+      "out" : "https://example.com/x?a=v%26"
+    },
+    {
+      "in" : "https://example.com/x?a=v%27",
+      "out" : "https://example.com/x?a=v'"
+    },
+    {
+      "in" : "https://example.com/x?a=v%28",
+      "out" : "https://example.com/x?a=v("
+    },
+    {
+      "in" : "https://example.com/x?a=v%29",
+      "out" : "https://example.com/x?a=v)"
+    },
+    {
+      "in" : "https://example.com/x?a=v%2A",
+      "out" : "https://example.com/x?a=v*"
+    },
+    {
+      "in" : "https://example.com/x?a=v%2B",
+      "out" : "https://example.com/x?a=v+"
+    },
+    {
+      "in" : "https://example.com/x?a=v%2C",
+      "out" : "https://example.com/x?a=v,"
+    },
+    {
+      "in" : "https://example.com/x?a=v%2D",
+      "out" : "https://example.com/x?a=v-"
+    },
+    {
+      "in" : "https://example.com/x?a=v%2E",
+      "out" : "https://example.com/x?a=v."
+    },
+    {
+      "in" : "https://example.com/x?a=v%2F",
+      "out" : "https://example.com/x?a=v/"
+    },
+    {
+      "in" : "https://example.com/x?a=v%3A",
+      "out" : "https://example.com/x?a=v:"
+    },
+    {
+      "in" : "https://example.com/x?a=v%3B",
+      "out" : "https://example.com/x?a=v;"
+    },
+    {
+      "in" : "https://example.com/x?a=v%3C",
+      "out" : "https://example.com/x?a=v%3C"
+    },
+    {
+      "in" : "https://example.com/x?a=v%3D",
+      "out" : "https://example.com/x?a=v%3D"
+    },
+    {
+      "in" : "https://example.com/x?a=v%3E",
+      "out" : "https://example.com/x?a=v%3E"
+    },
+    {
+      "in" : "https://example.com/x?a=v%3F",
+      "out" : "https://example.com/x?a=v?"
+    },
+    {
+      "in" : "https://example.com/x?a=v%40",
+      "out" : "https://example.com/x?a=v@"
+    },
+    {
+      "in" : "https://example.com/x?a=v%5B",
+      "out" : "https://example.com/x?a=v%5B"
+    },
+    {
+      "in" : "https://example.com/x?a=v%5C",
+      "out" : "https://example.com/x?a=v%5C"
+    },
+    {
+      "in" : "https://example.com/x?a=v%5D",
+      "out" : "https://example.com/x?a=v%5D"
+    },
+    {
+      "in" : "https://example.com/x?a=v%5E",
+      "out" : "https://example.com/x?a=v%5E"
+    },
+    {
+      "in" : "https://example.com/x?a=v%5F",
+      "out" : "https://example.com/x?a=v_"
+    },
+    {
+      "in" : "https://example.com/x?a=v%60",
+      "out" : "https://example.com/x?a=v%60"
+    },
+    {
+      "in" : "https://example.com/x?a=v%7B",
+      "out" : "https://example.com/x?a=v%7B"
+    },
+    {
+      "in" : "https://example.com/x?a=v%7C",
+      "out" : "https://example.com/x?a=v%7C"
+    },
+    {
+      "in" : "https://example.com/x?a=v%7D",
+      "out" : "https://example.com/x?a=v%7D"
+    },
+    {
+      "in" : "https://example.com/x?a=v%7E",
+      "out" : "https://example.com/x?a=v~"
+    },
+    {
+      "in" : "https://example.com/x?a=vé",
+      "out" : "https://example.com/x?a=v%C3%A9"
+    },
+    {
+      "in" : "https://example.com/p%20/apply",
+      "out" : "https://example.com/p%20"
+    },
+    {
+      "in" : "https://example.com/p%21/apply",
+      "out" : "https://example.com/p!"
+    },
+    {
+      "in" : "https://example.com/p%22/apply",
+      "out" : "https://example.com/p%22"
+    },
+    {
+      "in" : "https://example.com/p%24/apply",
+      "out" : "https://example.com/p$"
+    },
+    {
+      "in" : "https://example.com/p%25/apply",
+      "out" : "https://example.com/p%25"
+    },
+    {
+      "in" : "https://example.com/p%26/apply",
+      "out" : "https://example.com/p&"
+    },
+    {
+      "in" : "https://example.com/p%27/apply",
+      "out" : "https://example.com/p'"
+    },
+    {
+      "in" : "https://example.com/p%28/apply",
+      "out" : "https://example.com/p("
+    },
+    {
+      "in" : "https://example.com/p%29/apply",
+      "out" : "https://example.com/p)"
+    },
+    {
+      "in" : "https://example.com/p%2A/apply",
+      "out" : "https://example.com/p*"
+    },
+    {
+      "in" : "https://example.com/p%2B/apply",
+      "out" : "https://example.com/p+"
+    },
+    {
+      "in" : "https://example.com/p%2C/apply",
+      "out" : "https://example.com/p,"
+    },
+    {
+      "in" : "https://example.com/p%2D/apply",
+      "out" : "https://example.com/p-"
+    },
+    {
+      "in" : "https://example.com/p%2E/apply",
+      "out" : "https://example.com/p."
+    },
+    {
+      "in" : "https://example.com/p%3A/apply",
+      "out" : "https://example.com/p:"
+    },
+    {
+      "in" : "https://example.com/p%3B/apply",
+      "out" : "https://example.com/p;"
+    },
+    {
+      "in" : "https://example.com/p%3C/apply",
+      "out" : "https://example.com/p%3C"
+    },
+    {
+      "in" : "https://example.com/p%3D/apply",
+      "out" : "https://example.com/p="
+    },
+    {
+      "in" : "https://example.com/p%3E/apply",
+      "out" : "https://example.com/p%3E"
+    },
+    {
+      "in" : "https://example.com/p%3F/apply",
+      "out" : "https://example.com/p%3F"
+    },
+    {
+      "in" : "https://example.com/p%40/apply",
+      "out" : "https://example.com/p@"
+    },
+    {
+      "in" : "https://example.com/p%5B/apply",
+      "out" : "https://example.com/p%5B"
+    },
+    {
+      "in" : "https://example.com/p%5C/apply",
+      "out" : "https://example.com/p%5C"
+    },
+    {
+      "in" : "https://example.com/p%5D/apply",
+      "out" : "https://example.com/p%5D"
+    },
+    {
+      "in" : "https://example.com/p%5E/apply",
+      "out" : "https://example.com/p%5E"
+    },
+    {
+      "in" : "https://example.com/p%5F/apply",
+      "out" : "https://example.com/p_"
+    },
+    {
+      "in" : "https://example.com/p%60/apply",
+      "out" : "https://example.com/p%60"
+    },
+    {
+      "in" : "https://example.com/p%7B/apply",
+      "out" : "https://example.com/p%7B"
+    },
+    {
+      "in" : "https://example.com/p%7C/apply",
+      "out" : "https://example.com/p%7C"
+    },
+    {
+      "in" : "https://example.com/p%7D/apply",
+      "out" : "https://example.com/p%7D"
+    },
+    {
+      "in" : "https://example.com/p%7E/apply",
+      "out" : "https://example.com/p~"
+    },
+    {
+      "in" : "https://example.com/x?a=v!w",
+      "out" : "https://example.com/x?a=v!w"
+    },
+    {
+      "in" : "https://example.com/x?a=v$w",
+      "out" : "https://example.com/x?a=v$w"
+    },
+    {
+      "in" : "https://example.com/x?a=v'w",
+      "out" : "https://example.com/x?a=v'w"
+    },
+    {
+      "in" : "https://example.com/x?a=v(w",
+      "out" : "https://example.com/x?a=v(w"
+    },
+    {
+      "in" : "https://example.com/x?a=v)w",
+      "out" : "https://example.com/x?a=v)w"
+    },
+    {
+      "in" : "https://example.com/x?a=v*w",
+      "out" : "https://example.com/x?a=v*w"
+    },
+    {
+      "in" : "https://example.com/x?a=v+w",
+      "out" : "https://example.com/x?a=v+w"
+    },
+    {
+      "in" : "https://example.com/x?a=v,w",
+      "out" : "https://example.com/x?a=v,w"
+    },
+    {
+      "in" : "https://example.com/x?a=v:w",
+      "out" : "https://example.com/x?a=v:w"
+    },
+    {
+      "in" : "https://example.com/x?a=v;w",
+      "out" : "https://example.com/x?a=v;w"
+    },
+    {
+      "in" : "https://example.com/x?a=v?w",
+      "out" : "https://example.com/x?a=v?w"
+    },
+    {
+      "in" : "https://example.com/x?a=v@w",
+      "out" : "https://example.com/x?a=v@w"
+    },
+    {
+      "in" : "https://example.com/x?a=v/w",
+      "out" : "https://example.com/x?a=v/w"
+    },
+    {
+      "in" : "https://example.com/x?a=v[w",
+      "out" : "https://example.com/x?a=v%5Bw"
+    },
+    {
+      "in" : "https://example.com/x?a=v]w",
+      "out" : "https://example.com/x?a=v%5Dw"
+    },
+    {
+      "in" : "https://example.com/x?a=v{w",
+      "out" : "https://example.com/x?a=v%7Bw"
+    },
+    {
+      "in" : "https://example.com/x?a=v}w",
+      "out" : "https://example.com/x?a=v%7Dw"
+    },
+    {
+      "in" : "https://example.com/x?a=v|w",
+      "out" : "https://example.com/x?a=v%7Cw"
+    },
+    {
+      "in" : "https://example.com/x?a=v^w",
+      "out" : "https://example.com/x?a=v%5Ew"
+    },
+    {
+      "in" : "https://example.com/x?a=v\"w",
+      "out" : "https://example.com/x?a=v%22w"
+    },
+    {
+      "in" : "https://example.com/x?a=v<w",
+      "out" : "https://example.com/x?a=v%3Cw"
+    },
+    {
+      "in" : "https://example.com/x?a=v>w",
+      "out" : "https://example.com/x?a=v%3Ew"
+    },
+    {
+      "in" : "https://example.com/x?a=v\\w",
+      "out" : "https://example.com/x?a=v%5Cw"
+    },
+    {
+      "in" : "https://example.com/x?a=v~w",
+      "out" : "https://example.com/x?a=v~w"
+    },
+    {
+      "in" : "https://example.com/x?a=v`w",
+      "out" : "https://example.com/x?a=v%60w"
+    },
+    {
+      "in" : "https://example.com/q!r",
+      "out" : "https://example.com/q!r"
+    },
+    {
+      "in" : "https://example.com/q$r",
+      "out" : "https://example.com/q$r"
+    },
+    {
+      "in" : "https://example.com/q&r",
+      "out" : "https://example.com/q&r"
+    },
+    {
+      "in" : "https://example.com/q'r",
+      "out" : "https://example.com/q'r"
+    },
+    {
+      "in" : "https://example.com/q(r",
+      "out" : "https://example.com/q(r"
+    },
+    {
+      "in" : "https://example.com/q)r",
+      "out" : "https://example.com/q)r"
+    },
+    {
+      "in" : "https://example.com/q*r",
+      "out" : "https://example.com/q*r"
+    },
+    {
+      "in" : "https://example.com/q+r",
+      "out" : "https://example.com/q+r"
+    },
+    {
+      "in" : "https://example.com/q,r",
+      "out" : "https://example.com/q,r"
+    },
+    {
+      "in" : "https://example.com/q:r",
+      "out" : "https://example.com/q:r"
+    },
+    {
+      "in" : "https://example.com/q;r",
+      "out" : "https://example.com/q;r"
+    },
+    {
+      "in" : "https://example.com/q=r",
+      "out" : "https://example.com/q=r"
+    },
+    {
+      "in" : "https://example.com/q@r",
+      "out" : "https://example.com/q@r"
+    },
+    {
+      "in" : "https://example.com/q[r",
+      "out" : "https://example.com/q%5Br"
+    },
+    {
+      "in" : "https://example.com/q]r",
+      "out" : "https://example.com/q%5Dr"
+    },
+    {
+      "in" : "https://example.com/q{r",
+      "out" : "https://example.com/q%7Br"
+    },
+    {
+      "in" : "https://example.com/q}r",
+      "out" : "https://example.com/q%7Dr"
+    },
+    {
+      "in" : "https://example.com/q|r",
+      "out" : "https://example.com/q%7Cr"
+    },
+    {
+      "in" : "https://example.com/q^r",
+      "out" : "https://example.com/q%5Er"
+    },
+    {
+      "in" : "https://example.com/q\"r",
+      "out" : "https://example.com/q%22r"
+    },
+    {
+      "in" : "https://example.com/q<r",
+      "out" : "https://example.com/q%3Cr"
+    },
+    {
+      "in" : "https://example.com/q>r",
+      "out" : "https://example.com/q%3Er"
+    },
+    {
+      "in" : "https://example.com/q\\r",
+      "out" : "https://example.com/q%5Cr"
+    },
+    {
+      "in" : "https://example.com/q~r",
+      "out" : "https://example.com/q~r"
+    },
+    {
+      "in" : "https://example.com/q`r",
+      "out" : "https://example.com/q%60r"
+    }
+  ],
+  "category" : [
+    {
+      "in" : "Software Engineering Intern",
+      "out" : "Software"
+    },
+    {
+      "in" : "Summer 2027 Software Engineer Co-op",
+      "out" : "Software"
+    },
+    {
+      "in" : "Data Science Intern",
+      "out" : "Data science"
+    },
+    {
+      "in" : "Data Engineering Intern",
+      "out" : "Data engineering"
+    },
+    {
+      "in" : "Machine Learning Intern",
+      "out" : "AI & ML"
+    },
+    {
+      "in" : "AI Research Internship",
+      "out" : "AI & ML"
+    },
+    {
+      "in" : "Quantitative Trading Intern",
+      "out" : "Quantitative"
+    },
+    {
+      "in" : "Quantitative Developer Intern",
+      "out" : "Quantitative"
+    },
+    {
+      "in" : "Cloud Infrastructure Intern",
+      "out" : "Cloud"
+    },
+    {
+      "in" : "DevOps Intern",
+      "out" : "DevOps"
+    },
+    {
+      "in" : "Site Reliability Engineering Intern",
+      "out" : "DevOps"
+    },
+    {
+      "in" : "Security Engineer Intern",
+      "out" : "Security"
+    },
+    {
+      "in" : "Platform Engineer Intern",
+      "out" : "Platform"
+    },
+    {
+      "in" : "Product Engineer Intern",
+      "out" : "Product"
+    },
+    {
+      "in" : "Full-Stack Developer Intern",
+      "out" : "Software"
+    },
+    {
+      "in" : "Backend Intern",
+      "out" : "Software"
+    },
+    {
+      "in" : "Marketing Intern",
+      "out" : null
+    },
+    {
+      "in" : "Sales Development Intern",
+      "out" : null
+    },
+    {
+      "in" : "Software Engineer",
+      "out" : null
+    },
+    {
+      "in" : "Internal Tools Developer",
+      "out" : null
+    },
+    {
+      "in" : "Hardware Engineering Intern",
+      "out" : null
+    },
+    {
+      "in" : "iOS Software Intern",
+      "out" : null
+    },
+    {
+      "in" : "Embedded Software Co-op",
+      "out" : null
+    },
+    {
+      "in" : "PhD Research Intern",
+      "out" : null
+    },
+    {
+      "in" : "Software Engineering Intern (MBA)",
+      "out" : null
+    },
+    {
+      "in" : "Senior Software Engineer",
+      "out" : null
+    },
+    {
+      "in" : "Intern",
+      "out" : null
+    },
+    {
+      "in" : "Interns Program Coordinator",
+      "out" : null
+    },
+    {
+      "in" : "Co op Software Developer",
+      "out" : "Software"
+    },
+    {
+      "in" : "Coop Software Developer",
+      "out" : "Software"
+    },
+    {
+      "in" : "Data Infrastructure Intern",
+      "out" : "Data engineering"
+    },
+    {
+      "in" : "Applied Scientist Intern",
+      "out" : "AI & ML"
+    },
+    {
+      "in" : "SWE Intern",
+      "out" : "Software"
+    },
+    {
+      "in" : "UX Design Intern",
+      "out" : null
+    },
+    {
+      "in" : "Airframe Engineering Intern",
+      "out" : null
+    },
+    {
+      "in" : "AI Engineering Intern",
+      "out" : "AI & ML"
+    },
+    {
+      "in" : "AI Product Manager MBA Intern",
+      "out" : null
+    },
+    {
+      "in" : "Software Engineering Intern, Android",
+      "out" : null
+    }
+  ],
+  "key" : [
+    {
+      "in" : "Jane Street",
+      "out" : "janestreet"
+    },
+    {
+      "in" : "Qube Research & Technologies",
+      "out" : "quberesearchtechnologies"
+    },
+    {
+      "in" : "C3.ai",
+      "out" : "c3ai"
+    },
+    {
+      "in" : "Étoile",
+      "out" : "étoile"
+    },
+    {
+      "in" : "  A-b_c 1 ",
+      "out" : "abc1"
+    },
+    {
+      "in" : "",
+      "out" : ""
+    },
+    {
+      "in" : "日本語",
+      "out" : "日本語"
+    },
+    {
+      "in" : "école",
+      "out" : "école"
+    },
+    {
+      "in" : "Zoöx",
+      "out" : "zoöx"
+    },
+    {
+      "in" : "AT&T",
+      "out" : "att"
+    },
+    {
+      "in" : "ΑΣ",
+      "out" : "ασ"
+    },
+    {
+      "in" : "İstanbul",
+      "out" : "i̇stanbul"
+    },
+    {
+      "in" : "Straße",
+      "out" : "straße"
+    },
+    {
+      "in" : "²",
+      "out" : "²"
+    },
+    {
+      "in" : "Ⅷ",
+      "out" : "ⅷ"
+    },
+    {
+      "in" : "①",
+      "out" : "①"
+    },
+    {
+      "in" : "a​b",
+      "out" : "ab"
+    },
+    {
+      "in" : "x—y",
+      "out" : "xy"
+    }
+  ],
+  "plain" : [
+    {
+      "in" : "<p>Hello &amp; welcome</p><p>Second</p>",
+      "out" : "Hello & welcome\n Second"
+    },
+    {
+      "in" : "&lt;p&gt;Escaped&lt;/p&gt;",
+      "out" : "Escaped"
+    },
+    {
+      "in" : "Line<br/>break<br>two",
+      "out" : "Line\nbreak\ntwo"
+    },
+    {
+      "in" : "a   b\t\tc",
+      "out" : "a b c"
+    },
+    {
+      "in" : "&nbsp;lead",
+      "out" : "lead"
+    },
+    {
+      "in" : "Quote &quot;x&quot; &#39;y&#39;",
+      "out" : "Quote \"x\" 'y'"
+    },
+    {
+      "in" : "A &ndash; B &mdash; C",
+      "out" : "A – B – C"
+    },
+    {
+      "in" : "<div>one</div><div>two</div>",
+      "out" : "one\n two"
+    },
+    {
+      "in" : "<UL><LI>upper</LI></UL>",
+      "out" : "upper"
+    },
+    {
+      "in" : "  trim  \n ",
+      "out" : "trim"
+    },
+    {
+      "in" : "<a href=\"x\">link</a> text",
+      "out" : "link text"
+    },
+    {
+      "in" : "Hourly Pay Range\n$55 &mdash; $65 USD",
+      "out" : "Hourly Pay Range\n$55 – $65 USD"
+    },
+    {
+      "in" : "5 &lt; 6 and 7 &gt; 3",
+      "out" : "5 3"
+    },
+    {
+      "in" : "<br />x<BR>y",
+      "out" : "x y"
+    }
+  ],
+  "posting_date" : [
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T04:00:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T10:30:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00.123Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T10:30:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00+02:00\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T08:30:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00+0200\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T08:30:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2999-01-01\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2999-01-01T00:00:00Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"yesterday\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-02-30\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"Organization\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14\"}</script>",
+        "title" : "Data Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software &amp; Data Intern\",\"datePosted\":\"2026-08-14\"}</script>",
+        "title" : "Software & Data Intern",
+        "utc" : false
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T04:00:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"Organization\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14\"}</script><script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-07-01\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : {
+        "day" : "2026-07-01",
+        "instant" : "2026-07-01T04:00:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Other Role\",\"datePosted\":\"2026-08-14\"}</script><script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-07-01\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : {
+        "day" : "2026-07-01",
+        "instant" : "2026-07-01T04:00:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"dateModified\":\"2026-08-14\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type='application/ld+json'>{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T04:00:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<SCRIPT type=\"APPLICATION/LD+JSON\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14\"}</SCRIPT>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T04:00:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">[{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14\"}]</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14\\n\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":20260814}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{not json}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<html><body>no structured data</body></html>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"software  intern\",\"datePosted\":\"2026-08-14\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T04:00:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-12-10\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : {
+        "day" : "2026-12-10",
+        "instant" : "2026-12-10T05:00:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"x\":1,\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T10:30:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00.5Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T10:30:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00.123456Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T10:30:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14t10:30:00z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\" 2026-08-14\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T24:00:00Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-15T00:00:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-13-01\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-8-14\"}</script>",
+        "title" : "Software Intern",
+        "utc" : false
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:61Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14 10:30:00Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00-05:00\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T15:30:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00+05\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T05:30:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00.Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T24:30:00Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-15T00:30:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T25:00:00Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:60:00Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T23:59:60Z\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : null
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00+05:30\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T05:00:00Z"
+      }
+    },
+    {
+      "in" : {
+        "page" : "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Software Intern\",\"datePosted\":\"2026-08-14T10:30:00-00:00\"}</script>",
+        "title" : "Software Intern",
+        "utc" : true
+      },
+      "out" : {
+        "day" : "2026-08-14",
+        "instant" : "2026-08-14T10:30:00Z"
+      }
+    }
+  ],
+  "salary" : [
+    {
+      "in" : "USA hourly base pay: $60.58",
+      "out" : "$60.58/hr"
+    },
+    {
+      "in" : "Hourly Pay Range\n$55 – $65 USD",
+      "out" : "$55 – $65/hr"
+    },
+    {
+      "in" : "Salary range: $8,000 - $10,000 USD per month",
+      "out" : "$8,000 - $10,000 per month"
+    },
+    {
+      "in" : "Monthly Salary of $16,500 plus bonus",
+      "out" : "$16,500/month"
+    },
+    {
+      "in" : "$14-$17/hr",
+      "out" : "$14-$17/hr"
+    },
+    {
+      "in" : "Hourly rate $12 - $16 USD",
+      "out" : null
+    },
+    {
+      "in" : "This is an unpaid internship",
+      "out" : null
+    },
+    {
+      "in" : "Paid internship",
+      "out" : "Paid - amount undisclosed"
+    },
+    {
+      "in" : "$20/hour",
+      "out" : "$20/hour"
+    },
+    {
+      "in" : "$30 per hour",
+      "out" : "$30 per hour"
+    },
+    {
+      "in" : "$45 - $60 per hour",
+      "out" : "$45 - $60 per hour"
+    },
+    {
+      "in" : "$100,000 - $120,000 per year",
+      "out" : "$100,000 - $120,000 per year"
+    },
+    {
+      "in" : "$5,000 per month",
+      "out" : "$5,000 per month"
+    },
+    {
+      "in" : "$3,000/month",
+      "out" : "$3,000/month"
+    },
+    {
+      "in" : "$80k per year",
+      "out" : "$80k per year"
+    },
+    {
+      "in" : "$80k-$100k annually",
+      "out" : "$80k-$100k annually"
+    },
+    {
+      "in" : "$16/hr",
+      "out" : null
+    },
+    {
+      "in" : "$17/hr",
+      "out" : "$17/hr"
+    },
+    {
+      "in" : "$16.99 per hour",
+      "out" : null
+    },
+    {
+      "in" : "Pay: $25.50 - $35.00 hourly",
+      "out" : "$25.50 - $35.00 hour"
+    },
+    {
+      "in" : "Hourly: $40",
+      "out" : "$40/hr"
+    },
+    {
+      "in" : "monthly salary: $4,000",
+      "out" : "$4,000/month"
+    },
+    {
+      "in" : "Compensation is a competitive salary",
+      "out" : "Paid - amount undisclosed"
+    },
+    {
+      "in" : "paid summer internship program",
+      "out" : "Paid - amount undisclosed"
+    },
+    {
+      "in" : "Interns are paid weekly",
+      "out" : "Paid - amount undisclosed"
+    },
+    {
+      "in" : "Volunteer only position",
+      "out" : null
+    },
+    {
+      "in" : "$10,000 per month plus equity",
+      "out" : "$10,000 per month"
+    },
+    {
+      "in" : "$2,000 per week",
+      "out" : "$2,000 per week"
+    },
+    {
+      "in" : "$800 per week",
+      "out" : "$800 per week"
+    },
+    {
+      "in" : "$30 USD per hour",
+      "out" : "$30 per hour"
+    },
+    {
+      "in" : "The pay is $30 an hour",
+      "out" : "$30 an hour"
+    },
+    {
+      "in" : "$30 an hour or $12 an hour",
+      "out" : "$30 an hour"
+    },
+    {
+      "in" : "$12/hr and also $25/hr",
+      "out" : "$25/hr"
+    },
+    {
+      "in" : "$25/hr and also $12/hr",
+      "out" : "$25/hr"
+    },
+    {
+      "in" : "Base: $90,000 to $110,000 a year",
+      "out" : "$90,000 to $110,000 a year"
+    },
+    {
+      "in" : "$8k/mo",
+      "out" : "$8k/mo"
+    },
+    {
+      "in" : "$1.5k per week",
+      "out" : "$1.5k per week"
+    },
+    {
+      "in" : "paid hourly with benefits",
+      "out" : "Paid - amount undisclosed"
+    },
+    {
+      "in" : "Interns will be paid a stipend",
+      "out" : "Paid - amount undisclosed"
+    },
+    {
+      "in" : "No pay information here",
+      "out" : null
+    }
+  ],
+  "term" : [
+    {
+      "in" : "Software Intern - 2027 Summer Term\nGraduating Winter 2028",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Software Intern\nGraduating Spring 2028",
+      "out" : null
+    },
+    {
+      "in" : "Software Intern - Summer 2027",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Software Intern\nSummer 2027 internship",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Fall 2027 Intern",
+      "out" : "Fall 2027"
+    },
+    {
+      "in" : "Summer 2026 Intern",
+      "out" : null
+    },
+    {
+      "in" : "Software Intern\nGraduating Summer 2027",
+      "out" : null
+    },
+    {
+      "in" : "2027 Summer Program",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Winter 2027",
+      "out" : "Winter 2027"
+    },
+    {
+      "in" : "Software Intern\nWe have Summer 2027 and Summer 2028 roles",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Software Intern\n\nSummer 2027",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Autumn 2028 Intern",
+      "out" : "Autumn 2028"
+    },
+    {
+      "in" : "Spring 2027,Summer 2027",
+      "out" : "Spring 2027"
+    },
+    {
+      "in" : "Intern\nClass of Summer 2027",
+      "out" : null
+    },
+    {
+      "in" : "Intern\nreturning to school in Fall 2027",
+      "out" : null
+    },
+    {
+      "in" : "Summer 2027–Fall 2027",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Summer 2027 Intern",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Intern\r\nSummer 2027",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Intern\nSummer 2027\nFall 2027",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Summer 2025 or Summer 2027",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "SUMMER 2027 INTERN",
+      "out" : "Summer 2027"
+    },
+    {
+      "in" : "Intern\nhere is no season",
+      "out" : null
+    }
+  ],
+  "undergraduate" : [
+    {
+      "in" : "Bachelor’s degree, graduating December 2027 or later",
+      "out" : true
+    },
+    {
+      "in" : "PhD only",
+      "out" : false
+    },
+    {
+      "in" : "Currently pursuing a Bachelor's degree, graduating May 2028",
+      "out" : true
+    },
+    {
+      "in" : "Undergraduate student graduating in 2027",
+      "out" : false
+    },
+    {
+      "in" : "Undergraduate student graduating between December 2027 and June 2028",
+      "out" : true
+    },
+    {
+      "in" : "BS in Computer Science graduating December 2028 or later",
+      "out" : false
+    },
+    {
+      "in" : "Graduate students only undergraduate",
+      "out" : false
+    },
+    {
+      "in" : "Master's students only",
+      "out" : false
+    },
+    {
+      "in" : "Undergraduate\nExpected graduation: 2029",
+      "out" : false
+    },
+    {
+      "in" : "undergraduate graduating 2026 or later",
+      "out" : true
+    },
+    {
+      "in" : "B.S. candidate",
+      "out" : true
+    },
+    {
+      "in" : "bs in cs",
+      "out" : true
+    },
+    {
+      "in" : "Must be pursuing a master's degree undergrad",
+      "out" : false
+    },
+    {
+      "in" : "PhD only undergraduate",
+      "out" : false
+    },
+    {
+      "in" : "No degree mention",
+      "out" : false
+    },
+    {
+      "in" : "Undergraduate\nGraduating Fall 2028 or later",
+      "out" : false
+    },
+    {
+      "in" : "Undergraduate\nGraduating 2027 or after",
+      "out" : true
+    },
+    {
+      "in" : "Undergraduate\nGraduating 2028",
+      "out" : true
+    },
+    {
+      "in" : "Undergraduate\nGraduating in May 2028\nGraduate programs also welcome",
+      "out" : true
+    },
+    {
+      "in" : "Undergrad\nGraduation date: 2027\nGraduation date: 2029",
+      "out" : true
+    },
+    {
+      "in" : "Undergraduate\nGraduating December 2028 through 2029",
+      "out" : false
+    },
+    {
+      "in" : "Undergraduate\r\nGraduating 2028",
+      "out" : true
+    }
+  ],
+  "us" : [
+    {
+      "in" : "San Francisco, CA",
+      "out" : true
+    },
+    {
+      "in" : "Remote - US",
+      "out" : true
+    },
+    {
+      "in" : "Toronto, ON",
+      "out" : false
+    },
+    {
+      "in" : "London, UK",
+      "out" : false
+    },
+    {
+      "in" : "New York, NY",
+      "out" : true
+    },
+    {
+      "in" : "Austin",
+      "out" : true
+    },
+    {
+      "in" : "Remote",
+      "out" : false
+    },
+    {
+      "in" : "Bangalore, India",
+      "out" : false
+    },
+    {
+      "in" : "Indianapolis, IN",
+      "out" : true
+    },
+    {
+      "in" : "Washington, DC",
+      "out" : true
+    },
+    {
+      "in" : "Seattle, wa",
+      "out" : true
+    },
+    {
+      "in" : "United States",
+      "out" : true
+    },
+    {
+      "in" : "USA",
+      "out" : true
+    },
+    {
+      "in" : "Sydney, Australia",
+      "out" : false
+    },
+    {
+      "in" : "Dublin, Ireland",
+      "out" : false
+    },
+    {
+      "in" : "Berlin, Germany",
+      "out" : false
+    },
+    {
+      "in" : "us",
+      "out" : true
+    },
+    {
+      "in" : "Remote, Canada or US",
+      "out" : false
+    },
+    {
+      "in" : "Pittsburgh, PA",
+      "out" : true
+    },
+    {
+      "in" : "Menlo Park, CA, United States",
+      "out" : true
+    },
+    {
+      "in" : "Mountain View",
+      "out" : true
+    },
+    {
+      "in" : "Boston, MA",
+      "out" : true
+    },
+    {
+      "in" : "Remote - Americas",
+      "out" : false
+    },
+    {
+      "in" : "Paris, France",
+      "out" : false
+    },
+    {
+      "in" : "Houston, TX 77001",
+      "out" : true
+    }
+  ],
+  "web" : [
+    {
+      "in" : "https://example.com",
+      "out" : "https://example.com"
+    },
+    {
+      "in" : "https://example.com/path?x=1",
+      "out" : "https://example.com/path?x=1"
+    },
+    {
+      "in" : "http://example.com/insecure",
+      "out" : null
+    },
+    {
+      "in" : "ftp://x.com",
+      "out" : null
+    },
+    {
+      "in" : "not a url",
+      "out" : null
+    },
+    {
+      "in" : "",
+      "out" : null
+    },
+    {
+      "in" : "  https://example.com/trim  ",
+      "out" : "https://example.com/trim"
+    },
+    {
+      "in" : "https:///nohost",
+      "out" : null
+    },
+    {
+      "in" : "HTTPS://EXAMPLE.COM/X",
+      "out" : null
+    },
+    {
+      "in" : "https://example.com/a b",
+      "out" : "https://example.com/a%20b"
+    },
+    {
+      "in" : "https://example.com:8443/x",
+      "out" : "https://example.com:8443/x"
+    },
+    {
+      "in" : "https://user@example.com/x",
+      "out" : "https://user@example.com/x"
+    },
+    {
+      "in" : "https://example.com/café",
+      "out" : "https://example.com/caf%C3%A9"
+    },
+    {
+      "in" : "https://",
+      "out" : null
+    },
+    {
+      "in" : "https:example.com",
+      "out" : null
+    },
+    {
+      "in" : "https://exa mple.com/x",
+      "out" : null
+    },
+    {
+      "in" : "https://example.com/x y?z=1 2",
+      "out" : "https://example.com/x%20y?z=1%202"
+    }
+  ]
+}

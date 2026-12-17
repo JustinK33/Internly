@@ -32,10 +32,17 @@ enum Panel: Identifiable {
   var started = false
   var undoJobs = [Job]()
   var importEvent: String?
+  let service = ServiceProcess.bundled()
+  var serviceNote = ""
+  var boardsSynced = false
   private let file: URL
   private var canWrite = true
   init() {
-    file = URL.applicationSupportDirectory.appending(path: "Internly/state.json")
+    // The service leaves by itself when this process ends, this only makes it quicker.
+    NotificationCenter.default.addObserver(
+      forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+    ) { [service] _ in MainActor.assumeIsolated { service.shutdownNow() } }
+    file = DataFolder.root.appending(path: "state.json")
     if FileManager.default.fileExists(atPath: file.path) {
       do {
         db = try JSONDecoder().decode(Library.self, from: Data(contentsOf: file))
@@ -100,6 +107,12 @@ enum Panel: Identifiable {
       scanning = false
       progress = ""
     }
+    var note = ""
+    if ServiceSettings.enabled {
+      if await scanWithService() { return }
+      let why = serviceNote.isEmpty ? "It is not running." : serviceNote
+      note = "The built-in scanner was used. " + why + " "
+    }
     let boards = db.boards
     let dated = Set(db.jobs.filter { $0.opened != nil && !$0.source.isEmpty }.map(\.posting))
     let result = await Scanner.run(boards, dated: dated) { done, count in
@@ -115,21 +128,12 @@ enum Panel: Identifiable {
     let visible = db.openings
     let matched = visible.filter { result.success.contains($0.source) }.count
     db.lastReport =
-      "\(result.checked) postings checked across \(result.success.count) boards. \(matched) unique matches."
+      note + "\(result.checked) postings checked across \(result.success.count) boards. \(matched) unique matches."
     if !result.failed.isEmpty {
       db.lastReport += " Unavailable: " + result.failed.sorted().joined(separator: ", ")
     }
     save()
-    if !initial && UserDefaults.standard.bool(forKey: "alerts") {
-      let visibleIDs = Set(visible.map(\.id))
-      for job in fresh where visibleIDs.contains(job.id) {
-        let content = UNMutableNotificationContent()
-        content.title = job.company + " · " + job.title
-        content.body = job.session + " · " + job.location + " · " + job.pay
-        try? await UNUserNotificationCenter.current().add(
-          UNNotificationRequest(identifier: job.id.uuidString, content: content, trigger: nil))
-      }
-    }
+    if !initial { await notify(fresh, visible: visible) }
   }
   func sync(history: Bool = false) async {
     let account = UserDefaults.standard.string(forKey: "account") ?? ""

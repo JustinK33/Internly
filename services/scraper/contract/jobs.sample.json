@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "jobs": [
+    {
+      "job": {
+        "company": "Figma",
+        "title": "Software Engineer Intern",
+        "link": "https://job-boards.greenhouse.io/figma/jobs/5551234#app",
+        "posting": "https://boards.greenhouse.io/figma/jobs/5551234",
+        "req": "5551234",
+        "source": "greenhouse:figma:Figma",
+        "location": "San Francisco, CA",
+        "mode": "Hybrid",
+        "session": "Summer 2027",
+        "pay": "$55/hr",
+        "details": "Undergraduate students graduating in May 2028.",
+        "seen": "2026-12-16T18:30:00Z",
+        "opened": "2026-12-01T09:00:00Z",
+        "checked": "2026-12-16T18:30:00Z",
+        "employerID": "greenhouse-5551234"
+      },
+      "removedAt": null
+    },
+    {
+      "job": {
+        "company": "Zoox",
+        "title": "Data Science Intern",
+        "seen": "2026-12-10T12:00:00Z"
+      },
+      "removedAt": "2026-12-15T08:00:00Z"
+    }
+  ]
+}

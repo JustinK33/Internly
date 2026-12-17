@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "Item": {
+      "additionalProperties": false,
+      "description": "A posting plus service-only metadata that `Job` has no field for.",
+      "properties": {
+        "job": {
+          "$ref": "#/$defs/Posting"
+        },
+        "removedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Removedat"
+        }
+      },
+      "required": [
+        "job"
+      ],
+      "title": "Item",
+      "type": "object"
+    },
+    "Posting": {
+      "additionalProperties": false,
+      "properties": {
+        "company": {
+          "title": "Company",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "link": {
+          "default": "",
+          "title": "Link",
+          "type": "string"
+        },
+        "posting": {
+          "default": "",
+          "title": "Posting",
+          "type": "string"
+        },
+        "req": {
+          "default": "",
+          "title": "Req",
+          "type": "string"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
+          "type": "string"
+        },
+        "location": {
+          "default": "",
+          "title": "Location",
+          "type": "string"
+        },
+        "mode": {
+          "default": "",
+          "title": "Mode",
+          "type": "string"
+        },
+        "session": {
+          "default": "",
+          "title": "Session",
+          "type": "string"
+        },
+        "pay": {
+          "default": "",
+          "title": "Pay",
+          "type": "string"
+        },
+        "details": {
+          "default": "",
+          "title": "Details",
+          "type": "string"
+        },
+        "seen": {
+          "format": "date-time",
+          "title": "Seen",
+          "type": "string"
+        },
+        "opened": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opened"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked"
+        },
+        "employerID": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Employerid"
+        }
+      },
+      "required": [
+        "company",
+        "title",
+        "seen"
+      ],
+      "title": "Posting",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "version": {
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "jobs": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Item"
+      },
+      "title": "Jobs",
+      "type": "array"
+    }
+  },
+  "title": "Jobs",
+  "type": "object"
+}
