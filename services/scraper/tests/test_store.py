@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from scraper.ats import BoardResult
-from scraper.models import Posting
+from scraper.models import Posting, Source
 from scraper.store import Store, StoreError
 
 T0 = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
@@ -39,6 +39,11 @@ def failed(line: str) -> BoardResult:
 @pytest.fixture
 def store(tmp_path: Path) -> Store:
     return Store(tmp_path / "scraper.db")
+
+
+def boards(store: Store) -> list[Source]:
+    """The editable list, without the Simplify source that is always there."""
+    return [s for s in store.sources() if not s.built_in]
 
 
 def titles(store: Store, removed: bool = False) -> list[str]:
@@ -85,7 +90,7 @@ def test_a_returning_job_is_revived_with_its_first_seen(store: Store) -> None:
 
 
 def test_seen_is_the_first_sighting_and_opened_keeps_the_first_value(store: Store) -> None:
-    opened = T0 - timedelta(days=30)
+    opened = T0 - timedelta(days=3)
     store.apply([ok(A, posting("a", opened=opened))], T0)
     later = T0 + timedelta(days=1)
     store.apply([ok(A, posting("a", now=later, opened=None, title="Intern a v2"))], later)
@@ -171,7 +176,7 @@ def test_replacing_the_boards_removes_the_jobs_of_dropped_boards(store: Store) -
 def test_sources_report_health_and_job_counts(store: Store) -> None:
     store.seed_boards([A, B])
     store.apply([ok(A, posting("a"), posting("b")), failed(B)], T0)
-    by_line = {s.line: s for s in store.sources()}
+    by_line = {s.line: s for s in boards(store)}
     assert (by_line[A].jobs, by_line[A].last_ok, by_line[A].last_error) == (2, T0, None)
     assert by_line[B].jobs == 0 and by_line[B].last_ok is None and by_line[B].last_error is not None
 
@@ -221,7 +226,7 @@ def test_an_incomplete_board_is_not_read_ok_and_says_why(store: Store) -> None:
     store.apply([ok(A, posting("a"))], T0)
     later = T0 + timedelta(minutes=15)
     store.apply([incomplete(A, 2, posting("a", now=later))], later)
-    [source] = store.sources()
+    [source] = boards(store)
     assert source.last_ok == T0  # not advanced: the app must not clear `checked` from this read
     assert source.last_error == "2 postings could not be checked"
     assert source.last_error_at == later and source.incomplete == 2 and source.failures == 1
@@ -230,7 +235,7 @@ def test_an_incomplete_board_is_not_read_ok_and_says_why(store: Store) -> None:
 def test_one_posting_is_worded_in_the_singular(store: Store) -> None:
     store.seed_boards([A])
     store.apply([incomplete(A, 1)], T0)
-    assert store.sources()[0].last_error == "1 posting could not be checked"
+    assert boards(store)[0].last_error == "1 posting could not be checked"
 
 
 def test_the_next_complete_read_removes_what_is_really_gone(store: Store) -> None:
@@ -258,7 +263,7 @@ def test_a_board_that_keeps_failing_is_skipped_for_a_while(store: Store) -> None
     last = fails(store, 1, start=last + timedelta(minutes=1))
     assert store.open_boards(last) == {A: last + timedelta(minutes=15)}
     assert store.open_boards(last + timedelta(minutes=15)) == {}  # the cool-down is over
-    [first, second] = store.sources()
+    [first, second] = boards(store)
     assert (first.failures, first.skipped_until) == (3, last + timedelta(minutes=15))
     assert (second.failures, second.skipped_until) == (0, None)
 
@@ -280,7 +285,7 @@ def test_one_good_read_closes_the_breaker(store: Store) -> None:
     store.apply([ok(A, posting("a"))], last + timedelta(hours=1))
     assert store.open_boards(last + timedelta(hours=1)) == {}
     store.seed_boards([A])
-    assert store.sources()[0].failures == 0
+    assert boards(store)[0].failures == 0
 
 
 def test_incomplete_reads_count_towards_the_breaker(store: Store) -> None:
@@ -294,9 +299,9 @@ def test_incomplete_reads_count_towards_the_breaker(store: Store) -> None:
 def test_a_skipped_board_is_left_exactly_as_it_was(store: Store) -> None:
     store.seed_boards([A])
     last = fails(store, 3)
-    before = store.sources()
+    before = boards(store)
     store.apply([BoardResult(A, skipped=True)], last + timedelta(minutes=5))
-    assert store.sources() == before
+    assert boards(store) == before
 
 
 # Opening a database written by the first version
@@ -334,7 +339,7 @@ def test_a_version_1_database_is_upgraded_and_keeps_its_data(tmp_path: Path) -> 
 
     store = Store(path)
     assert titles(store) == ["a"]
-    [source] = store.sources()
+    [source] = boards(store)
     assert (source.line, source.last_ok, source.failures, source.skipped_until) == (A, T0, 0, None)
     assert store.apply([failed(A)], T0 + timedelta(minutes=1)).removed == 0  # new columns work
     with sqlite3.connect(path) as raw:

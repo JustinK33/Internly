@@ -68,3 +68,11 @@ def posting_date(page: str, title: str, now: datetime) -> datetime | None:
         if found is not None and found <= now:
             return found
     return None
+
+
+FRESH = timedelta(days=7)  # postings older than this are not taken in, and the app deletes them
+
+
+def fresh(moment: datetime, now: datetime) -> bool:
+    """Is a posting that went up at `moment` still within the week the app keeps?"""
+    return now - moment <= FRESH

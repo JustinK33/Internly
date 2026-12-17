@@ -1,5 +1,6 @@
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,11 @@ FEED = "https://api.ashbyhq.com/posting-api/job-board/acme?includeCompensation=t
 APPLY = "https://jobs.ashbyhq.com/acme/abc-123/application"
 
 
+def _boards(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The editable list, without the Simplify source that is always there."""
+    return [s for s in sources if not s["builtIn"]]
+
+
 def site(delay: float = 0, rows: list[dict[str, Any]] | None = None) -> FakeWeb:
     web = FakeWeb(delay=delay)
     web.json(FEED, {"jobs": rows or [ashby_row(), ashby_row(id="zzz", title="Senior Engineer")]})
@@ -27,7 +33,13 @@ def site(delay: float = 0, rows: list[dict[str, Any]] | None = None) -> FakeWeb:
 
 
 def config(tmp_path: Path, interval: float = 0) -> Config:
-    return Config(db=tmp_path / "scraper.db", interval=interval, concurrency=6, host_rps=0)
+    return Config(
+        db=tmp_path / "scraper.db",
+        interval=interval,
+        concurrency=6,
+        host_rps=0,
+        simplify_interval=0,
+    )
 
 
 def wait_until_done(client: TestClient, run_id: str) -> dict[str, Any]:
@@ -104,7 +116,7 @@ def test_unknown_run_is_404(tmp_path: Path) -> None:
 
 def test_default_boards_seed_the_list_on_first_run(tmp_path: Path) -> None:
     with TestClient(create_app(client=FakeWeb().client(), config=config(tmp_path))) as client:
-        sources = client.get("/v1/sources").json()["sources"]
+        sources = _boards(client.get("/v1/sources").json()["sources"])
         run = scan(client)
     assert len(sources) > 100
     assert run["total"] == len(sources) and len(run["failed"]) == run["total"]  # nothing routed
@@ -140,7 +152,7 @@ def test_a_board_that_fails_does_not_remove_its_jobs(tmp_path: Path) -> None:
         run = scan(client)
         assert run["failed"] == ["Acme"] and run["removed"] == 0
         assert len(client.get("/v1/jobs").json()["jobs"]) == 1
-        [source] = client.get("/v1/sources").json()["sources"]
+        [source] = _boards(client.get("/v1/sources").json()["sources"])
         assert source["jobs"] == 1 and source["lastError"] is not None and source["lastOk"]
 
 
@@ -154,7 +166,7 @@ def test_everything_survives_a_restart(tmp_path: Path) -> None:
     )
     with TestClient(again) as client:
         assert client.get(f"/v1/runs/{run['id']}").json()["status"] == "done"
-        assert [s["line"] for s in client.get("/v1/sources").json()["sources"]] == [BOARD]
+        assert [s["line"] for s in _boards(client.get("/v1/sources").json()["sources"])] == [BOARD]
         [item] = client.get("/v1/jobs").json()["jobs"]
         assert item["job"]["seen"] == seen
 
@@ -173,10 +185,11 @@ def test_jobs_since_returns_only_changes(tmp_path: Path) -> None:
 def test_dates_already_known_are_not_fetched_again(tmp_path: Path) -> None:
     web = site()
     posting_page = "https://jobs.ashbyhq.com/acme/abc-123"
+    yesterday = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%d").encode()
     web.page(
         posting_page,
         b'<script type="application/ld+json">{"@type":"JobPosting",'
-        b'"title":"Software Engineer Intern","datePosted":"2026-08-14"}</script>',
+        b'"title":"Software Engineer Intern","datePosted":"' + yesterday + b'"}</script>',
     )
     app = create_app(client=web.client(), boards=[BOARD], config=config(tmp_path))
     with TestClient(app) as client:
@@ -201,7 +214,7 @@ def test_the_board_list_can_be_replaced(tmp_path: Path) -> None:
         scan(c)
         response = put(c, ["ashby:other:Other", "ashby:other:Other"])
         assert response.status_code == 200
-        assert [s["line"] for s in response.json()["sources"]] == ["ashby:other:Other"]
+        assert [s["line"] for s in _boards(response.json()["sources"])] == ["ashby:other:Other"]
         assert c.get("/v1/jobs").json()["jobs"] == []  # Acme's job went with its board
         assert len(c.get("/v1/jobs", params={"includeRemoved": "true"}).json()["jobs"]) == 1
 
@@ -213,14 +226,14 @@ def test_a_bad_board_list_is_refused_whole(tmp_path: Path) -> None:
         response = put(c, [BOARD, "workday:x:X", "ashby:a b:Bad"])
         assert response.status_code == 422
         assert response.json()["detail"]["invalid"] == ["workday:x:X", "ashby:a b:Bad"]
-        assert [s["line"] for s in c.get("/v1/sources").json()["sources"]] == [BOARD]
+        assert [s["line"] for s in _boards(c.get("/v1/sources").json()["sources"])] == [BOARD]
 
 
 def test_an_empty_board_list_is_allowed(tmp_path: Path) -> None:
     with TestClient(
         create_app(client=site().client(), boards=[BOARD], config=config(tmp_path))
     ) as c:
-        assert put(c, []).json()["sources"] == []
+        assert _boards(put(c, []).json()["sources"]) == []
         run = scan(c)
         assert run["status"] == "done" and run["total"] == 0
 
@@ -300,7 +313,7 @@ def test_a_board_that_keeps_failing_is_skipped_and_a_forced_run_tries_it_anyway(
         run = scan(client)
         assert run["skipped"] == ["Acme"] and run["failed"] == [] and run["status"] == "done"
         assert web.requests.count(FEED) == before  # not fetched
-        [source] = client.get("/v1/sources").json()["sources"]
+        [source] = _boards(client.get("/v1/sources").json()["sources"])
         assert source["failures"] == 3 and source["skippedUntil"] is not None
         assert scan(client, force=True)["failed"] == ["Acme"]  # tried although it is cooling down
         assert scan(client, boards=[BOARD])["failed"] == ["Acme"]  # naming a board does too
@@ -316,7 +329,7 @@ def test_a_board_that_recovers_is_scanned_normally_again(tmp_path: Path) -> None
         web.routes[FEED] = good
         run = scan(client, force=True)
         assert run["failed"] == [] and run["jobs"] == 1
-        [source] = client.get("/v1/sources").json()["sources"]
+        [source] = _boards(client.get("/v1/sources").json()["sources"])
         assert source["failures"] == 0 and source["skippedUntil"] is None
         assert scan(client)["skipped"] == []
 
@@ -331,7 +344,7 @@ def test_a_posting_that_could_not_be_checked_is_not_removed(tmp_path: Path) -> N
         run = scan(client)
         assert run["incomplete"] == ["Acme"] and run["removed"] == 0 and run["failed"] == []
         assert len(client.get("/v1/jobs").json()["jobs"]) == 1, "it must not look removed"
-        [source] = client.get("/v1/sources").json()["sources"]
+        [source] = _boards(client.get("/v1/sources").json()["sources"])
         assert source["incomplete"] == 1 and source["lastError"] == "1 posting could not be checked"
         web.page(APPLY)  # back to normal
         assert scan(client)["incomplete"] == []
