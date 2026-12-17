@@ -1,0 +1,30 @@
+[project]
+name = "internly-scraper"
+version = "0.1.0"
+description = "Scraper service for Internly. Emits the posting fields of the app's Job."
+requires-python = ">=3.13"
+dependencies = ["fastapi>=0.115", "uvicorn>=0.32"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx2", "ruff>=0.8", "mypy>=1.13"]
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
