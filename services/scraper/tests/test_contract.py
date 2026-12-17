@@ -4,7 +4,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from scraper.app import app
+from scraper.app import create_app
+from scraper.config import Config
 from scraper.models import Jobs
 
 CONTRACT = Path(__file__).parents[1] / "contract"
@@ -26,8 +27,8 @@ def test_committed_schema_matches_model() -> None:
     )
 
 
-def test_api() -> None:
-    client = TestClient(app)
+def test_api(tmp_path: Path) -> None:
+    client = TestClient(create_app(boards=[], config=Config(db=tmp_path / "s.db", interval=0)))
     assert client.get("/v1/health").json()["status"] == "ok"
     body = client.get("/v1/jobs").json()
     assert body == {"version": 1, "jobs": []}
