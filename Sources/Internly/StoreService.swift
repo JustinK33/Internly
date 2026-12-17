@@ -39,6 +39,7 @@ extension Store {
         db.lastReport += " Unavailable: " + result.run.failed.sorted().joined(separator: ", ")
       }
       save()
+      sweepLogos()
       if !initial && !result.run.firstScan { await notify(fresh, visible: visible) }
       return true
     } catch ServiceError.unreachable {

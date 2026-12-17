@@ -2,9 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .build/checks
-for suite in Discovery Outcomes LogoLookup Paths FlowLayoutChecks ServiceContract ServiceClientChecks ServiceProcessChecks; do
+for suite in Discovery Outcomes LogoLookup LogoSweepChecks Paths FlowLayoutChecks ServiceContract ServiceClientChecks ServiceProcessChecks; do
     swiftc -module-cache-path .build/checks/modules \
-        Sources/Internly/{Models,Scanner,Import,Logos,Flow,FlowLayout,Posting,Service,ServiceProcess}.swift \
+        Sources/Internly/{Models,Scanner,Import,Logos,Flow,FlowLayout,Posting,Service,ServiceProcess,LogoSweep}.swift \
         "Tests/InternlyTests/$suite.swift" -o ".build/checks/$suite"
     ".build/checks/$suite"
 done

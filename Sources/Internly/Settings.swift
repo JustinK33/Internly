@@ -90,6 +90,18 @@ struct Preferences: View {
             }
           }
         }
+        Section("Company logos") {
+          Text(
+            "Internly looks for the logo of every company that has none after you add or import applications. Names go to Clearbit, domains go to Google and the company's own website."
+          ).foregroundStyle(.secondary)
+          Text(
+            "\(store.logosMissing) waiting · \(store.logosNotFound) not found"
+          ).font(.caption)
+          HStack {
+            Button("Find missing logos") { store.sweepLogos() }.disabled(store.logosMissing == 0)
+            Button("Retry not found") { store.retryLogos() }.disabled(store.logosNotFound == 0)
+          }
+        }
         Section("Public employer boards") {
           Text("One board per line. Use greenhouse, ashby or lever. Example: lever:zoox:Zoox.")
             .foregroundStyle(.secondary)

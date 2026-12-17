@@ -86,10 +86,12 @@ Employer feeds, posting checks, and company logo downloads require network acces
 
 ## Company logos
 
-For logos, company names go to Clearbit and their domains go to Google.
+Whenever you add, import or mark an application applied, and after a scan, Internly looks for the logo of every company that has none.
+Company names go to Clearbit, and their domains go to Google and to the company's own website, which is read once for its icon.
+Each company is tried once and remembered in `state.json`. Settings has "Retry not found" for the ones that failed.
 Icons are cached in the `logos` folder next to `state.json`.
 To fix a wrong or missing one, add `{"Company name": "domain.com"}` to `domains.json` beside that folder and delete the cached PNG.
-To fetch logos for every application you already track, run the following command.
+To fetch logos from the command line, run the following command.
 
 ```bash
 ./Scripts/logos.sh

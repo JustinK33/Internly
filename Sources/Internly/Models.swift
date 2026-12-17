@@ -287,7 +287,16 @@ extension Job {
 struct MailEvent: Codable, Identifiable {
   var id: String, subject: String, date: Date, stage: Stage
 }
+// One record per company name, so the app knows which logos it still has to find.
+struct Company: Codable, Equatable {
+  enum Status: String, Codable { case pending, found, notFound }
+  var name: String
+  var logo = Status.pending
+  var tried: Date?
+}
+
 struct Library: Codable {
+  var companies = [String: Company]()  // keyed by the company name's key
   var jobs = [Job]()
   var review = [MailEvent]()
   var processed = Set<String>()
@@ -303,6 +312,23 @@ struct Library: Codable {
   }
   var customColumns = [String]()
   var values = [String: [String: String]]()
+
+  // Make sure every company on the board has a record. One whose logo is already saved is found.
+  mutating func syncCompanies(
+    hasFile: (String) -> Bool = { FileManager.default.fileExists(atPath: Logos.file($0).path) }
+  ) {
+    for job in jobs {
+      let name = job.company.clean
+      if !name.key.isEmpty, companies[name.key] == nil { companies[name.key] = Company(name: name) }
+    }
+    for (key, company) in companies where company.logo != .found && hasFile(company.name) {
+      companies[key]?.logo = .found
+    }
+  }
+  // Never tried: failed ones wait for the Retry button.
+  var pendingLogos: [String] {
+    companies.values.filter { $0.logo == .pending }.map(\.name).sorted()
+  }
   mutating func merge(_ j: Job) -> Bool {
     if let i = jobs.firstIndex(where: { $0.same(j) }) {
       let old = jobs[i]
@@ -337,6 +363,24 @@ struct Library: Codable {
     }
     jobs.append(j)
     return true
+  }
+}
+
+// Old files lack newer fields, and one missing field must never stop the whole file loading.
+extension Library {
+  init(from decoder: Decoder) throws {
+    self.init()
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    companies = try c.decodeIfPresent([String: Company].self, forKey: .companies) ?? companies
+    jobs = try c.decodeIfPresent([Job].self, forKey: .jobs) ?? jobs
+    review = try c.decodeIfPresent([MailEvent].self, forKey: .review) ?? review
+    processed = try c.decodeIfPresent(Set<String>.self, forKey: .processed) ?? processed
+    synced = try c.decodeIfPresent(Date.self, forKey: .synced)
+    lastScan = try c.decodeIfPresent(Date.self, forKey: .lastScan)
+    boards = try c.decodeIfPresent(String.self, forKey: .boards) ?? boards
+    lastReport = try c.decodeIfPresent(String.self, forKey: .lastReport) ?? lastReport
+    customColumns = try c.decodeIfPresent([String].self, forKey: .customColumns) ?? customColumns
+    values = try c.decodeIfPresent([String: [String: String]].self, forKey: .values) ?? values
   }
 }
 

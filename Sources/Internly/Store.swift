@@ -35,6 +35,7 @@ enum Panel: Identifiable {
   let service = ServiceProcess.bundled()
   var serviceNote = ""
   var boardsSynced = false
+  let sweeper = LogoSweeper()
   private let file: URL
   private var canWrite = true
   init() {
@@ -78,6 +79,7 @@ enum Panel: Identifiable {
       _ = db.merge(job)
     }
     save()
+    sweepLogos()
   }
   func move(_ id: UUID, _ stage: Stage) {
     guard let i = db.jobs.firstIndex(where: { $0.id == id }), db.jobs[i].stage != stage else {
@@ -86,6 +88,7 @@ enum Panel: Identifiable {
     undoJobs = [db.jobs[i]]
     db.jobs[i].move(stage)
     save("\(db.jobs[i].company) moved to \(stage.rawValue)")
+    if stage == .applied { sweepLogos() }
   }
   func addRound(_ id: UUID) {
     guard let i = db.jobs.firstIndex(where: { $0.id == id }) else { return }
@@ -133,6 +136,7 @@ enum Panel: Identifiable {
       db.lastReport += " Unavailable: " + result.failed.sorted().joined(separator: ", ")
     }
     save()
+    sweepLogos()
     if !initial { await notify(fresh, visible: visible) }
   }
   func sync(history: Bool = false) async {
@@ -165,6 +169,7 @@ enum Panel: Identifiable {
       save(
         "Imported \(db.jobs.count-before) applications · \(jobs.filter{$0.applied==nil}.count) without full application dates"
       )
+      sweepLogos()
     } catch {
       self.error =
         "Import failed. Use a CSV or XLSX with Company and Role/Team columns on the first sheet. "
