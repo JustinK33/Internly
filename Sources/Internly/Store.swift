@@ -126,7 +126,7 @@ enum Panel: Identifiable {
     for i in db.jobs.indices where result.success.contains(db.jobs[i].source) {
       db.jobs[i].checked = nil
     }
-    for job in result.jobs where db.merge(job) { fresh.append(job) }
+    for job in result.jobs where db.take(job) { fresh.append(job) }
     db.lastScan = Date()
     let visible = db.openings
     let matched = visible.filter { result.success.contains($0.source) }.count

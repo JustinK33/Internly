@@ -196,6 +196,7 @@ extension Store {
     sweepLogos()  // catches up companies that were added before logos were tracked
     Task {
       while !Task.isCancelled {
+        cleanUp()
         if Date().timeIntervalSince(db.lastScan ?? .distantPast) >= 900 { await scan() }
         if UserDefaults.standard.bool(forKey: "mail")
           && Date().timeIntervalSince(db.synced ?? .distantPast) >= 600

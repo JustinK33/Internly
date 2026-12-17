@@ -233,6 +233,10 @@ struct Job: Codable, Identifiable, Hashable {
     return archivedOpening == true ? "Open by" : "Opened"
   }
   var dateLabel: String { dateCaption + " " + (opened ?? seen).short }
+  // Only the last week is kept. An opening counts from the day it was posted, or first seen.
+  static let freshFor: TimeInterval = 7 * 86400
+  var postedAt: Date { opened ?? seen }
+  func isFresh(_ now: Date = Date()) -> Bool { now.timeIntervalSince(postedAt) <= Self.freshFor }
   var available: Bool {
     stage == nil && !hidden && checked.map { Date().timeIntervalSince($0) < 86400 } == true
   }
@@ -297,6 +301,7 @@ struct Company: Codable, Equatable {
 
 struct Library: Codable {
   var companies = [String: Company]()  // keyed by the company name's key
+  var lastCleanup: Date?
   var jobs = [Job]()
   var review = [MailEvent]()
   var processed = Set<String>()
@@ -324,6 +329,23 @@ struct Library: Codable {
     for (key, company) in companies where company.logo != .found && hasFile(company.name) {
       companies[key]?.logo = .found
     }
+  }
+  // An opening nobody acted on, from before the last week, is deleted. Anything with a status, a
+  // path or an application date is the user's and is never touched.
+  mutating func removeStale(now: Date = Date()) -> Int {
+    let before = jobs.count
+    jobs.removeAll { $0.stage == nil && $0.applied == nil && $0.path == nil && !$0.isFresh(now) }
+    lastCleanup = now
+    return before - jobs.count
+  }
+  func cleanupDue(now: Date = Date()) -> Bool {
+    lastCleanup.map { now.timeIntervalSince($0) >= 86400 } ?? true
+  }
+  // Adds a posting from a scan. An old one that is not already here is left out, so deleted
+  // openings do not come back.
+  mutating func take(_ job: Job, now: Date = Date()) -> Bool {
+    guard job.isFresh(now) || jobs.contains(where: { $0.same(job) }) else { return false }
+    return merge(job)
   }
   // Never tried: failed ones wait for the Retry button.
   var pendingLogos: [String] {
@@ -372,6 +394,7 @@ extension Library {
     self.init()
     let c = try decoder.container(keyedBy: CodingKeys.self)
     companies = try c.decodeIfPresent([String: Company].self, forKey: .companies) ?? companies
+    lastCleanup = try c.decodeIfPresent(Date.self, forKey: .lastCleanup)
     jobs = try c.decodeIfPresent([Job].self, forKey: .jobs) ?? jobs
     review = try c.decodeIfPresent([MailEvent].self, forKey: .review) ?? review
     processed = try c.decodeIfPresent(Set<String>.self, forKey: .processed) ?? processed

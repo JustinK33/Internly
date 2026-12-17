@@ -37,3 +37,12 @@ extension Store {
     sweepLogos()
   }
 }
+
+extension Store {
+  // Once a day: delete openings nobody acted on that are older than a week.
+  func cleanUp() {
+    guard db.cleanupDue() else { return }
+    let removed = db.removeStale()
+    save(removed > 0 ? "Removed \(removed) openings older than a week" : "")
+  }
+}

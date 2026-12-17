@@ -22,6 +22,7 @@ struct SourceInfo: Decodable {
   var jobs: Int
   var lastOk: Date?
   var lastError: String?
+  var builtIn: Bool?  // part of the service, not on the editable board list
 }
 
 // The result of one scan: the live postings, and which boards were read during it.
@@ -76,7 +77,8 @@ struct ServiceClient {
       var isDefault: Bool?
     }
     let reply = try decode(Reply.self, from: await send("GET", "/v1/sources"))
-    return BoardList(sources: reply.sources, isDefault: reply.isDefault ?? false)
+    return BoardList(
+      sources: reply.sources.filter { $0.builtIn != true }, isDefault: reply.isDefault ?? false)
   }
 
   @discardableResult
@@ -111,7 +113,11 @@ struct ServiceClient {
     guard run.status == "done" else { throw ServiceError.failed(run.error ?? "the scan failed") }
     let live = try await jobs()
     // A board counts only if it was read during this scan. Older reads say nothing about it now.
-    let read = try await sources().filter { ($0.lastOk ?? .distantPast) >= run.startedAt }
+    // The Simplify list is read on its own, slower schedule, so a read in the last 5 hours counts.
+    let read = try await sources().filter {
+      let ok = $0.lastOk ?? .distantPast
+      return ok >= run.startedAt || ($0.builtIn == true && Date().timeIntervalSince(ok) < 5 * 3600)
+    }
     return ServiceScan(run: run, jobs: live, readOK: Set(read.map(\.line)))
   }
 
@@ -162,6 +168,6 @@ extension Library {
     for i in jobs.indices where !jobs[i].source.isEmpty && readOK.contains(jobs[i].source) {
       jobs[i].checked = nil
     }
-    return live.filter { merge($0) }
+    return live.filter { take($0) }
   }
 }
