@@ -3,12 +3,14 @@ import UserNotifications
 
 // Using the scraper service from the app. The logic worth testing is in Service.swift.
 enum ServiceSettings {
-  static let defaultURL = "http://127.0.0.1:8765"
-  static var enabled: Bool { UserDefaults.standard.bool(forKey: "service") }
-  static var address: String { UserDefaults.standard.string(forKey: "serviceURL") ?? defaultURL }
+  static let exampleURL = "http://127.0.0.1:8765"
+  // On unless the user turned it off.
+  static var enabled: Bool { UserDefaults.standard.object(forKey: "service") as? Bool ?? true }
+  // Empty means the service Internly starts itself. Anything else is one started by hand.
+  static var address: String { UserDefaults.standard.string(forKey: "serviceURL") ?? "" }
 
   // Only this Mac: the service has no sign-in yet, so the app never sends it anywhere else.
-  static func client(_ address: String = address) -> ServiceClient? {
+  static func client(_ address: String) -> ServiceClient? {
     guard let url = URL(string: address.clean), url.scheme == "http",
       ["127.0.0.1", "localhost"].contains(url.host)
     else { return nil }
@@ -20,7 +22,8 @@ extension Store {
   // True if the service took care of the scan, including when it answered with an error.
   // False if it could not be reached, so the built-in scanner should run instead.
   func scanWithService() async -> Bool {
-    guard let client = ServiceSettings.client() else { return false }
+    guard let client = await serviceClient() else { return false }
+    await syncBoards(with: client)
     let initial = db.lastScan == nil
     do {
       let result = try await client.scan { done, count in
@@ -46,6 +49,23 @@ extension Store {
     }
   }
 
+  // The service Internly runs itself, or the one at the address under Advanced.
+  // Nil if there is none, and the reason is kept in `serviceNote`.
+  func serviceClient() async -> ServiceClient? {
+    let address = ServiceSettings.address.clean
+    if !address.isEmpty {
+      guard let client = ServiceSettings.client(address) else {
+        serviceNote = "The service address must be on this Mac, like \(ServiceSettings.exampleURL)."
+        return nil
+      }
+      return client
+    }
+    await service.start()
+    if let client = service.client { return client }
+    if case .failed(let reason) = service.state { serviceNote = reason }
+    return nil
+  }
+
   func notify(_ fresh: [Job], visible: [Job]) async {
     guard UserDefaults.standard.bool(forKey: "alerts") else { return }
     let visibleIDs = Set(visible.map(\.id))
@@ -62,13 +82,9 @@ extension Store {
   // the scan should not go ahead. If it is not running, that is fine: the built-in scanner takes
   // over and uses the local list.
   func sendBoards() async -> Bool {
-    guard let client = ServiceSettings.client() else {
-      error = "Use an address on this Mac, like \(ServiceSettings.defaultURL)."
-      return false
-    }
-    let lines = db.boards.components(separatedBy: .newlines).map(\.clean).filter { !$0.isEmpty }
+    guard let client = await serviceClient() else { return true }
     do {
-      try await client.setSources(lines)
+      try await client.setSources(boardLines)
       return true
     } catch ServiceError.invalid(let bad) {
       error = "The service did not accept these boards: " + bad.joined(separator: ", ")
@@ -80,12 +96,22 @@ extension Store {
     return false
   }
 
-  // Show the service's own list when the local one was never changed from the default.
-  func loadBoards() async {
-    guard db.boards == Scanner.defaults, let client = ServiceSettings.client(),
-      let sources = try? await client.sources(), !sources.isEmpty
-    else { return }
-    db.boards = sources.map(\.line).joined(separator: "\n")
+  var boardLines: [String] {
+    db.boards.components(separatedBy: .newlines).map(\.clean).filter { !$0.isEmpty }
+  }
+
+  // Once per run: a fresh service database holds the default boards, so a list the user changed
+  // here is sent over. A list changed on the service side is shown here instead.
+  func syncBoards(with client: ServiceClient) async {
+    guard !boardsSynced, let list = try? await client.boardList() else { return }
+    switch BoardSync.decide(
+      serviceIsDefault: list.isDefault, local: db.boards, defaults: Scanner.defaults)
+    {
+    case .send: guard (try? await client.setSources(boardLines)) != nil else { return }
+    case .adopt: db.boards = list.sources.map(\.line).joined(separator: "\n")
+    case .keep: break
+    }
+    boardsSynced = true
   }
 }
 

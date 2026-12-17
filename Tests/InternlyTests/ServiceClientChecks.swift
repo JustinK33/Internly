@@ -15,7 +15,7 @@ import Foundation
 
 // Answers requests from a script instead of the network.
 final class Stub: URLProtocol {
-  struct Seen { var method: String, path: String, body: String }
+  struct Seen { var method: String, path: String, body: String, authorization: String }
   nonisolated(unsafe) static var script: [String: [(Int, String)]] = [:]
   nonisolated(unsafe) static var failure: URLError.Code?
   nonisolated(unsafe) static var seen = [Seen]()
@@ -43,7 +43,10 @@ final class Stub: URLProtocol {
       body = String(decoding: data, as: UTF8.self)
     }
     let method = request.httpMethod ?? "GET"
-    Stub.seen.append(Seen(method: method, path: path, body: body))
+    Stub.seen.append(
+      Seen(
+        method: method, path: path, body: body,
+        authorization: request.value(forHTTPHeaderField: "authorization") ?? "<none>"))
     if let code = Stub.failure {
       client?.urlProtocol(self, didFailWithError: URLError(code))
       return
@@ -124,6 +127,26 @@ func verifyServiceClient() async throws {
   let sources = try await client.sources()
   precondition(sources.map(\.line) == ["ashby:a:A", "ashby:b:B"] && sources[0].jobs == 2)
   precondition(sources[0].lastOk != nil && sources[1].lastOk == nil && sources[1].lastError != nil)
+
+  // The token goes in a header and nowhere else.
+  let secured = ServiceClient(baseURL: client.baseURL, session: client.session, token: "s3cret-token")
+  Stub.reset(["GET /v1/health": [(200, #"{"status":"ok","version":"0.1.0"}"#)]])
+  _ = try await secured.health()
+  precondition(Stub.seen[0].authorization == "Bearer s3cret-token", Stub.seen[0].authorization)
+  precondition(!Stub.seen[0].path.contains("s3cret") && !Stub.seen[0].body.contains("s3cret"))
+  Stub.reset(["GET /v1/health": [(200, #"{"status":"ok","version":"0.1.0"}"#)]])
+  _ = try await client.health()
+  precondition(Stub.seen[0].authorization == "<none>", "no token, no header")
+  Stub.reset(["GET /v1/health": [(401, #"{"detail":"unauthorized"}"#)]])
+  await fails(.failed("status 401")) { _ = try await client.health() }
+
+  // The board list says whether it is still the built-in one.
+  Stub.reset(["GET /v1/sources": [(200, #"{"version":1,"isDefault":true,"sources":[{"line":"ashby:a:A","jobs":0,"lastOk":null,"lastError":null}]}"#)]])
+  let list = try await client.boardList()
+  precondition(list.isDefault && list.sources.map(\.line) == ["ashby:a:A"])
+  Stub.reset(["GET /v1/sources": [(200, #"{"version":1,"sources":[]}"#)]])
+  let older = try await client.boardList()
+  precondition(!older.isDefault, "a service that does not say is treated as customized")
 
   // Writing the board list
   Stub.reset(["PUT /v1/sources": [(200, #"{"version":1,"sources":[]}"#)]])

@@ -3,7 +3,7 @@ import Foundation
 // Company names go to Clearbit and domains to Google. Nothing else is sent.
 actor Logos {
   static let shared = Logos()
-  static let folder = URL.applicationSupportDirectory.appending(path: "Internly/logos")
+  static let folder = DataFolder.root.appending(path: "logos")
   static let domains = [
     "ramp": "ramp.com", "stripe": "stripe.com", "figma": "figma.com", "datadog": "datadoghq.com",
     "notion": "notion.so", "linear": "linear.app", "openai": "openai.com",

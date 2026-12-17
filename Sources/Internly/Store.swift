@@ -32,10 +32,17 @@ enum Panel: Identifiable {
   var started = false
   var undoJobs = [Job]()
   var importEvent: String?
+  let service = ServiceProcess.bundled()
+  var serviceNote = ""
+  var boardsSynced = false
   private let file: URL
   private var canWrite = true
   init() {
-    file = URL.applicationSupportDirectory.appending(path: "Internly/state.json")
+    // The service leaves by itself when this process ends, this only makes it quicker.
+    NotificationCenter.default.addObserver(
+      forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+    ) { [service] _ in MainActor.assumeIsolated { service.shutdownNow() } }
+    file = DataFolder.root.appending(path: "state.json")
     if FileManager.default.fileExists(atPath: file.path) {
       do {
         db = try JSONDecoder().decode(Library.self, from: Data(contentsOf: file))
@@ -103,7 +110,8 @@ enum Panel: Identifiable {
     var note = ""
     if ServiceSettings.enabled {
       if await scanWithService() { return }
-      note = "The scraper service is not running, so the built-in scanner was used. "
+      let why = serviceNote.isEmpty ? "It is not running." : serviceNote
+      note = "The built-in scanner was used. " + why + " "
     }
     let boards = db.boards
     let dated = Set(db.jobs.filter { $0.opened != nil && !$0.source.isEmpty }.map(\.posting))

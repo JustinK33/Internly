@@ -31,9 +31,29 @@ struct ServiceScan {
   var readOK: Set<String>
 }
 
+struct BoardList {
+  var sources: [SourceInfo]
+  var isDefault: Bool  // still the list the service started with
+}
+
+// Which board list wins when the app meets a service. A service that still has its starting list
+// takes the app's, if the app has its own. A service whose list someone changed keeps it.
+enum BoardSync {
+  case send, adopt, keep
+
+  static func decide(serviceIsDefault: Bool, local: String, defaults: String) -> BoardSync {
+    guard serviceIsDefault else { return .adopt }
+    return lines(local) == lines(defaults) ? .keep : .send
+  }
+  static func lines(_ text: String) -> [String] {
+    text.components(separatedBy: .newlines).map(\.clean).filter { !$0.isEmpty }
+  }
+}
+
 struct ServiceClient {
   var baseURL: URL
   var session = URLSession.shared
+  var token: String?  // the service started by the app wants it, one started by hand does not
 
   func health() async throws -> String {
     struct Health: Decodable { var version: String }
@@ -48,6 +68,15 @@ struct ServiceClient {
   func sources() async throws -> [SourceInfo] {
     struct Sources: Decodable { var sources: [SourceInfo] }
     return try decode(Sources.self, from: await send("GET", "/v1/sources")).sources
+  }
+
+  func boardList() async throws -> BoardList {
+    struct Reply: Decodable {
+      var sources: [SourceInfo]
+      var isDefault: Bool?
+    }
+    let reply = try decode(Reply.self, from: await send("GET", "/v1/sources"))
+    return BoardList(sources: reply.sources, isDefault: reply.isDefault ?? false)
   }
 
   @discardableResult
@@ -91,6 +120,7 @@ struct ServiceClient {
   {
     var request = URLRequest(url: baseURL.appending(path: path), timeoutInterval: timeout)
     request.httpMethod = method
+    if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") }
     if let body {
       request.httpBody = body
       request.setValue("application/json", forHTTPHeaderField: "content-type")
