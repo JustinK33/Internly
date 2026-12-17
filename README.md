@@ -46,6 +46,15 @@ Checks run about every 15 minutes while the app is running and your Mac is awake
 Availability depends on each employer's public feed.
 When the opening date is unknown, the app labels the first discovery date separately.
 
+## Scraper service
+
+Internly ships with a scraper service inside the app and uses it by default.
+Settings has a "Scraper service" switch to turn it off.
+The service remembers when each opening first appeared.
+It lives only while Internly runs.
+If it cannot start, the app falls back to its own scanner and says why on the openings line.
+See [packaging](docs/scraper-service/packaging.md) for how it is built and started, and [services/scraper](services/scraper/README.md) for the service itself.
+
 ## Track applications
 
 Import a CSV or the first worksheet of an XLSX file from Applications.

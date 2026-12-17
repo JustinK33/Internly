@@ -8,6 +8,30 @@ struct Preferences: View {
   @AppStorage("account") var account = ""
   @AppStorage("alerts") var alerts = false
   @AppStorage("background") var background = true
+  @AppStorage("service") var service = true
+  @AppStorage("serviceURL") var serviceURL = ""
+  var serviceStatus: String {
+    guard service else { return "Off. Internly checks the boards itself." }
+    if !serviceURL.clean.isEmpty { return externalStatus }
+    switch store.service.state {
+    case .running: return "Running."
+    case .starting: return "Starting."
+    case .stopped: return "Not started yet."
+    case .failed(let why): return why + " Internly checks the boards itself instead."
+    }
+  }
+  @State var externalStatus = "Checking."
+  func checkService() async {
+    guard service else { return }
+    if serviceURL.clean.isEmpty { return await store.service.start() }
+    guard let client = ServiceSettings.client(serviceURL) else {
+      return externalStatus = "Use an address on this Mac, like \(ServiceSettings.exampleURL)."
+    }
+    do {
+      externalStatus = "Running, version \(try await client.health())."
+      await store.syncBoards(with: client)
+    } catch { externalStatus = "Not running. Internly checks the boards itself instead." }
+  }
   var body: some View {
     VStack {
       HStack {
@@ -51,6 +75,21 @@ struct Preferences: View {
           }.disabled(account.clean.isEmpty || store.syncing)
           if let d = store.db.synced { Text("Last sync \(d.formatted())") }
         }
+        Section("Scraper service") {
+          Toggle("Use the scraper service", isOn: $service)
+          Text(
+            "A helper that runs on this Mac and checks the employer boards for Internly. It remembers when each opening first appeared. When it is off or not running, Internly checks the boards itself."
+          ).foregroundStyle(.secondary)
+          Text(serviceStatus).font(.caption)
+          if service {
+            Button("Restart service") { Task { await store.service.restart() } }
+              .disabled(!serviceURL.clean.isEmpty)
+            DisclosureGroup("Advanced: use a service you started yourself") {
+              TextField("Address", text: $serviceURL, prompt: Text(ServiceSettings.exampleURL))
+                .font(.body.monospaced())
+            }
+          }
+        }
         Section("Public employer boards") {
           Text("One board per line. Use greenhouse, ashby or lever. Example: lever:zoox:Zoox.")
             .foregroundStyle(.secondary)
@@ -59,7 +98,10 @@ struct Preferences: View {
           HStack {
             Button("Save and refresh") {
               store.save()
-              Task { await store.scan() }
+              Task {
+                if ServiceSettings.enabled, !(await store.sendBoards()) { return }
+                await store.scan()
+              }
             }.disabled(store.scanning)
             Button("Restore dismissed (\(store.db.jobs.filter(\.hidden).count))") {
               for i in store.db.jobs.indices { store.db.jobs[i].hidden = false }
@@ -69,6 +111,8 @@ struct Preferences: View {
         }
       }.formStyle(.grouped)
     }.padding().frame(width: 600, height: 680).onDisappear { store.save() }
+      .task(id: service ? serviceURL : "") { await checkService() }
+      .onChange(of: service) { _, on in if !on { Task { await store.service.stop() } } }
   }
 }
 struct Review: View {
