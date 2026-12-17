@@ -1,0 +1,137 @@
+import Foundation
+
+// Talks to the scraper service. See docs/scraper-service/architecture.md.
+enum ServiceError: Error, Equatable {
+  case unreachable  // nothing answered: not running, wrong address or timed out
+  case invalid([String])  // the service refused these board lines
+  case failed(String)  // it answered, but the answer is an error or makes no sense
+}
+
+struct RunInfo: Decodable {
+  var id: String, status: String
+  var done: Int, total: Int, checked: Int, jobs: Int
+  var failed: [String]
+  var new: Int, removed: Int
+  var firstScan: Bool
+  var error: String?
+  var startedAt: Date
+}
+
+struct SourceInfo: Decodable {
+  var line: String
+  var jobs: Int
+  var lastOk: Date?
+  var lastError: String?
+}
+
+// The result of one scan: the live postings, and which boards were read during it.
+struct ServiceScan {
+  var run: RunInfo
+  var jobs: [Job]
+  var readOK: Set<String>
+}
+
+struct ServiceClient {
+  var baseURL: URL
+  var session = URLSession.shared
+
+  func health() async throws -> String {
+    struct Health: Decodable { var version: String }
+    return try decode(Health.self, from: await send("GET", "/v1/health", timeout: 3)).version
+  }
+
+  func jobs() async throws -> [Job] {
+    let items = try decode(ServiceJobs.self, from: await send("GET", "/v1/jobs")).jobs
+    return items.filter { $0.removedAt == nil }.map(\.job.job)
+  }
+
+  func sources() async throws -> [SourceInfo] {
+    struct Sources: Decodable { var sources: [SourceInfo] }
+    return try decode(Sources.self, from: await send("GET", "/v1/sources")).sources
+  }
+
+  @discardableResult
+  func setSources(_ lines: [String]) async throws -> [SourceInfo] {
+    struct Sources: Decodable { var sources: [SourceInfo] }
+    let body = try JSONEncoder().encode(["boards": lines])
+    return try decode(Sources.self, from: await send("PUT", "/v1/sources", body: body)).sources
+  }
+
+  func startRun() async throws -> RunInfo {
+    try decode(RunInfo.self, from: await send("POST", "/v1/runs"))
+  }
+
+  func run(_ id: String) async throws -> RunInfo {
+    try decode(RunInfo.self, from: await send("GET", "/v1/runs/\(id)"))
+  }
+
+  // Start a scan, or join the one running, and wait for it. `progress` gets boards done and total.
+  func scan(
+    pollEvery: Duration = .milliseconds(500), maxWait: Duration = .seconds(600),
+    progress: @Sendable (Int, Int) async -> Void
+  ) async throws -> ServiceScan {
+    var run = try await startRun()
+    let clock = ContinuousClock()
+    let deadline = clock.now.advanced(by: maxWait)
+    while run.status == "running" {
+      await progress(run.done, run.total)
+      guard clock.now < deadline else { throw ServiceError.failed("the scan took too long") }
+      try await Task.sleep(for: pollEvery)
+      run = try await self.run(run.id)
+    }
+    guard run.status == "done" else { throw ServiceError.failed(run.error ?? "the scan failed") }
+    let live = try await jobs()
+    // A board counts only if it was read during this scan. Older reads say nothing about it now.
+    let read = try await sources().filter { ($0.lastOk ?? .distantPast) >= run.startedAt }
+    return ServiceScan(run: run, jobs: live, readOK: Set(read.map(\.line)))
+  }
+
+  private func send(_ method: String, _ path: String, body: Data? = nil, timeout: Double = 20)
+    async throws -> Data
+  {
+    var request = URLRequest(url: baseURL.appending(path: path), timeoutInterval: timeout)
+    request.httpMethod = method
+    if let body {
+      request.httpBody = body
+      request.setValue("application/json", forHTTPHeaderField: "content-type")
+    }
+    let data: Data, response: URLResponse
+    do { (data, response) = try await session.data(for: request) } catch is URLError {
+      throw ServiceError.unreachable
+    }
+    guard let http = response as? HTTPURLResponse else { throw ServiceError.failed("no response") }
+    if http.statusCode == 422 {
+      struct Refused: Decodable {
+        struct Detail: Decodable { var invalid: [String] }
+        var detail: Detail
+      }
+      if let refused = try? JSONDecoder().decode(Refused.self, from: data) {
+        throw ServiceError.invalid(refused.detail.invalid)
+      }
+    }
+    guard (200..<300).contains(http.statusCode) else {
+      throw ServiceError.failed("status \(http.statusCode)")
+    }
+    return data
+  }
+
+  private func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    do { return try decoder.decode(type, from: data) } catch {
+      throw ServiceError.failed("unexpected response from the service")
+    }
+  }
+}
+
+extension Library {
+  // Takes the service's postings the way a built-in scan takes its own: postings of boards that
+  // were read lose `checked` unless they are listed again, then each listed one is merged.
+  // Applications imported by hand have no source and are never touched.
+  mutating func apply(service live: [Job], readOK: Set<String>) -> [Job] {
+    for i in jobs.indices where !jobs[i].source.isEmpty && readOK.contains(jobs[i].source) {
+      jobs[i].checked = nil
+    }
+    return live.filter { merge($0) }
+  }
+}
