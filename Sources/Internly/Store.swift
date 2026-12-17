@@ -100,6 +100,11 @@ enum Panel: Identifiable {
       scanning = false
       progress = ""
     }
+    var note = ""
+    if ServiceSettings.enabled {
+      if await scanWithService() { return }
+      note = "The scraper service is not running, so the built-in scanner was used. "
+    }
     let boards = db.boards
     let dated = Set(db.jobs.filter { $0.opened != nil && !$0.source.isEmpty }.map(\.posting))
     let result = await Scanner.run(boards, dated: dated) { done, count in
@@ -115,21 +120,12 @@ enum Panel: Identifiable {
     let visible = db.openings
     let matched = visible.filter { result.success.contains($0.source) }.count
     db.lastReport =
-      "\(result.checked) postings checked across \(result.success.count) boards. \(matched) unique matches."
+      note + "\(result.checked) postings checked across \(result.success.count) boards. \(matched) unique matches."
     if !result.failed.isEmpty {
       db.lastReport += " Unavailable: " + result.failed.sorted().joined(separator: ", ")
     }
     save()
-    if !initial && UserDefaults.standard.bool(forKey: "alerts") {
-      let visibleIDs = Set(visible.map(\.id))
-      for job in fresh where visibleIDs.contains(job.id) {
-        let content = UNMutableNotificationContent()
-        content.title = job.company + " · " + job.title
-        content.body = job.session + " · " + job.location + " · " + job.pay
-        try? await UNUserNotificationCenter.current().add(
-          UNNotificationRequest(identifier: job.id.uuidString, content: content, trigger: nil))
-      }
-    }
+    if !initial { await notify(fresh, visible: visible) }
   }
   func sync(history: Bool = false) async {
     let account = UserDefaults.standard.string(forKey: "account") ?? ""

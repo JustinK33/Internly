@@ -8,6 +8,19 @@ struct Preferences: View {
   @AppStorage("account") var account = ""
   @AppStorage("alerts") var alerts = false
   @AppStorage("background") var background = true
+  @AppStorage("service") var service = false
+  @AppStorage("serviceURL") var serviceURL = ServiceSettings.defaultURL
+  @State var serviceStatus = ""
+  func checkService() async {
+    guard service else { return serviceStatus = "" }
+    guard let client = ServiceSettings.client(serviceURL) else {
+      return serviceStatus = "Use an address on this Mac, like \(ServiceSettings.defaultURL)."
+    }
+    do {
+      serviceStatus = "Running, version \(try await client.health())."
+      await store.loadBoards()
+    } catch { serviceStatus = "Not running. Internly checks the boards itself instead." }
+  }
   var body: some View {
     VStack {
       HStack {
@@ -51,6 +64,16 @@ struct Preferences: View {
           }.disabled(account.clean.isEmpty || store.syncing)
           if let d = store.db.synced { Text("Last sync \(d.formatted())") }
         }
+        Section("Scraper service") {
+          Toggle("Use the scraper service", isOn: $service)
+          Text(
+            "A helper that runs on this Mac and checks the employer boards for Internly. It remembers when each opening first appeared. When it is off or not running, Internly checks the boards itself."
+          ).foregroundStyle(.secondary)
+          if service {
+            TextField("Address", text: $serviceURL).font(.body.monospaced())
+            if !serviceStatus.isEmpty { Text(serviceStatus).font(.caption) }
+          }
+        }
         Section("Public employer boards") {
           Text("One board per line. Use greenhouse, ashby or lever. Example: lever:zoox:Zoox.")
             .foregroundStyle(.secondary)
@@ -59,7 +82,10 @@ struct Preferences: View {
           HStack {
             Button("Save and refresh") {
               store.save()
-              Task { await store.scan() }
+              Task {
+                if ServiceSettings.enabled, !(await store.sendBoards()) { return }
+                await store.scan()
+              }
             }.disabled(store.scanning)
             Button("Restore dismissed (\(store.db.jobs.filter(\.hidden).count))") {
               for i in store.db.jobs.indices { store.db.jobs[i].hidden = false }
@@ -69,6 +95,7 @@ struct Preferences: View {
         }
       }.formStyle(.grouped)
     }.padding().frame(width: 600, height: 680).onDisappear { store.save() }
+      .task(id: service ? serviceURL : "") { await checkService() }
   }
 }
 struct Review: View {
