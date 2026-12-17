@@ -5,7 +5,7 @@ is the app's and never appears here.
 """
 
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
@@ -55,3 +55,22 @@ class Jobs(BaseModel):
 class Health(BaseModel):
     status: str = "ok"
     version: str
+
+
+class RunRequest(BaseModel):
+    boards: list[str] | None = None  # `platform:slug:Company` lines. Default: the built-in list.
+
+
+class RunStatus(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    status: Literal["running", "done", "failed"]
+    done: int = 0  # boards finished
+    total: int = 0
+    checked: int = 0  # feed entries looked at
+    jobs: int = 0  # eligible postings found
+    failed: list[str] = []  # boards that could not be read
+    error: str | None = None
+    started_at: Timestamp = Field(alias="startedAt")
+    finished_at: Timestamp | None = Field(default=None, alias="finishedAt")
