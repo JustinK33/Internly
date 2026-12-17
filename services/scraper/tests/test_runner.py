@@ -97,3 +97,26 @@ def test_scan_keeps_the_result_of_every_board() -> None:
     assert set(by_line) == {"ashby:good:Good", "ashby:bad:Bad", "nonsense"}
     assert by_line["ashby:good:Good"].ok
     assert not by_line["ashby:bad:Bad"].ok and not by_line["nonsense"].ok
+
+
+def test_boards_that_are_cooling_down_are_not_fetched() -> None:
+    web = FakeWeb()
+    feed(web, "ashby:a:A", [])
+    feed(web, "ashby:b:B", [])
+    scan = run(web, ["ashby:a:A", "ashby:b:B"], skip={"ashby:b:B"})
+    assert scan.success == {"ashby:a:A"} and scan.failed == []
+    assert scan.skipped == ["B"]
+    assert all("/b?" not in url for url in web.requests)
+    skipped = [r for r in scan.boards if r.skipped]
+    assert [r.line for r in skipped] == ["ashby:b:B"]
+
+
+def test_boards_with_postings_that_could_not_be_checked_are_listed() -> None:
+    from test_ats import ashby_row
+
+    web = FakeWeb()
+    feed(web, "ashby:a:A", [ashby_row()])
+    web.page("https://jobs.ashbyhq.com/acme/abc-123/application", status=503)
+    scan = run(web, ["ashby:a:A"])
+    assert scan.incomplete == ["A"] and scan.jobs == []
+    assert scan.success == {"ashby:a:A"}  # the feed itself was read

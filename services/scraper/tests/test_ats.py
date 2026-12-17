@@ -142,7 +142,7 @@ def test_greenhouse_posting() -> None:
 
 def test_greenhouse_skips_a_job_whose_detail_fails() -> None:
     result = scan(greenhouse_web(None), "greenhouse:acme:Acme")
-    assert result.ok and result.jobs == []
+    assert result.ok and result.jobs == [] and result.incomplete == 0  # a 404 means it is gone
 
 
 def test_greenhouse_does_not_fetch_detail_outside_the_us() -> None:
@@ -193,7 +193,8 @@ def test_a_posting_that_is_not_live_is_dropped() -> None:
     for reason, break_it in cases.items():
         web = ashby_web(ashby_row())
         break_it(web)
-        assert scan(web, ASHBY).jobs == [], reason
+        result = scan(web, ASHBY)
+        assert result.jobs == [] and result.incomplete == 0, reason  # closed, not unknown
 
 
 def test_a_redirect_that_keeps_the_requisition_is_live() -> None:
@@ -259,3 +260,65 @@ def test_parse_board_lowercases_the_slug_and_keeps_the_line() -> None:
     assert board is not None
     assert (board.platform, board.slug, board.company) == ("greenhouse", "spacex", "SpaceX")
     assert board.line == "greenhouse:SpaceX:SpaceX"
+
+
+# "Could not check" is not "closed": a posting we could not confirm must not look removed.
+
+
+def test_a_live_check_that_cannot_be_made_is_incomplete_and_not_a_closed_posting() -> None:
+    apply = "https://jobs.ashbyhq.com/acme/abc-123/application"
+    cases: dict[str, Callable[[FakeWeb], None]] = {
+        "503": lambda web: web.page(apply, status=503),
+        "429": lambda web: web.page(apply, status=429),
+        "504": lambda web: web.page(apply, status=504),
+        "connection down": lambda web: web.down(apply),
+    }
+    for reason, break_it in cases.items():
+        web = ashby_web(ashby_row())
+        break_it(web)
+        result = scan(web, ASHBY)
+        assert result.ok and result.jobs == [] and result.incomplete == 1, reason
+        assert result.checked == 1, reason
+
+
+def test_postings_that_were_confirmed_are_kept_when_another_could_not_be_checked() -> None:
+    good, flaky = ashby_row(), ashby_row(id="def-456", title="Data Science Intern")
+    flaky["jobUrl"] = "https://jobs.ashbyhq.com/acme/def-456"
+    flaky["applyUrl"] = "https://jobs.ashbyhq.com/acme/def-456/application"
+    web = ashby_web(good, flaky)
+    web.page(flaky["applyUrl"], status=503)
+    result = scan(web, ASHBY)
+    assert [job.req for job in result.jobs] == ["abc-123"] and result.incomplete == 1
+
+
+def test_a_greenhouse_detail_that_cannot_be_read_is_incomplete() -> None:
+    web = greenhouse_web(GREENHOUSE_DETAIL)
+    detail = "https://boards-api.greenhouse.io/v1/boards/acme/jobs/111?pay_transparency=true"
+    web.page(detail, status=503)
+    result = scan(web, "greenhouse:acme:Acme")
+    assert result.ok and result.jobs == [] and result.incomplete == 1
+    web.down(detail)
+    assert scan(web, "greenhouse:acme:Acme").incomplete == 1
+
+
+def test_verify_says_live_closed_or_unknown() -> None:
+    from scraper.ats import verify
+    from scraper.models import Posting
+
+    web = ashby_web(ashby_row())
+    job = Posting(
+        company="A",
+        title="T",
+        link="https://jobs.ashbyhq.com/acme/abc-123/application",
+        req="abc-123",
+        seen=NOW,
+    )
+    assert asyncio.run(verify(web.http(), job)) == "live"
+    web.page(job.link, status=404)
+    assert asyncio.run(verify(web.http(), job)) == "closed"
+    web.page(job.link, status=503)
+    assert asyncio.run(verify(web.http(), job)) == "unknown"
+    web.down(job.link)
+    assert asyncio.run(verify(web.http(), job)) == "unknown"
+    job.link = "http://not-https.example/abc-123"
+    assert asyncio.run(verify(web.http(), job)) == "closed"

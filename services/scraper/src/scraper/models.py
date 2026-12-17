@@ -58,7 +58,8 @@ class Health(BaseModel):
 
 
 class RunRequest(BaseModel):
-    boards: list[str] | None = None  # `platform:slug:Company` lines. Default: the built-in list.
+    boards: list[str] | None = None  # `platform:slug:Company` lines. Default: the stored list.
+    force: bool = False  # also scan boards that are cooling down after repeated failures
 
 
 class RunStatus(BaseModel):
@@ -71,6 +72,8 @@ class RunStatus(BaseModel):
     checked: int = 0  # feed entries looked at
     jobs: int = 0  # eligible postings found
     failed: list[str] = []  # boards that could not be read
+    incomplete: list[str] = []  # boards read, but with postings that could not be checked
+    skipped: list[str] = []  # boards left out because they keep failing
     new: int = 0  # postings seen for the first time
     removed: int = 0  # postings that left a board that was read successfully
     first_scan: bool = Field(default=False, alias="firstScan")  # nothing was stored before
@@ -89,6 +92,21 @@ class Source(BaseModel):
     last_ok: Timestamp | None = Field(default=None, alias="lastOk")
     last_error: str | None = Field(default=None, alias="lastError")
     last_error_at: Timestamp | None = Field(default=None, alias="lastErrorAt")
+    failures: int = 0  # reads in a row that failed or were incomplete
+    incomplete: int = 0  # postings the last read could not check
+    # When the board is tried again after repeated failures. In the past means it is being tried.
+    skipped_until: Timestamp | None = Field(default=None, alias="skippedUntil")
+
+
+class Stats(BaseModel):
+    """Counters since the service started, for finding out why scans are slow or failing."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    version: int = 1
+    uptime_seconds: float = Field(alias="uptimeSeconds")
+    hosts: dict[str, dict[str, int]]  # per host: requests, retries, throttled, timeouts, ...
+    last_run: RunStatus | None = Field(default=None, alias="lastRun")
 
 
 class Sources(BaseModel):

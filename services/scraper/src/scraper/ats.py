@@ -7,11 +7,11 @@ request for Greenhouse, and the rest of the pipeline is shared.
 import json
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import unquote, urlsplit
 
 from scraper import dates, rules
-from scraper.fetch import FeedError, Http
+from scraper.fetch import RETRY_STATUS, FeedError, Http
 from scraper.models import Posting
 from scraper.text import web
 
@@ -35,7 +35,9 @@ class BoardResult:
     line: str
     jobs: list[Posting] = field(default_factory=list)
     checked: int = 0
+    incomplete: int = 0  # postings that could not be checked, as opposed to found to be closed
     ok: bool = False
+    skipped: bool = False  # not scanned: the board keeps failing and is cooling down
     failed: str | None = None  # what to show for a board that failed: its company, or the bad line
 
 
@@ -164,21 +166,27 @@ def candidate(row: dict[str, Any], board: Board, now: datetime) -> Posting | Non
     )
 
 
-async def verify(http: Http, job: Posting) -> bool:
-    """Is the apply page still up? Redirects to another posting or a closed page say no."""
+async def verify(http: Http, job: Posting) -> Literal["live", "closed", "unknown"]:
+    """Is the apply page still up? Redirects to another posting or a closed page say closed.
+
+    "unknown" means the check could not be made (no answer, throttled, server error). That is not
+    the same as closed, and the caller must not treat the posting as gone.
+    """
     url = web(job.link)
     if url is None:
-        return False
+        return "closed"
     page = await http.page(url)
+    if page is None or page.status in RETRY_STATUS:
+        return "unknown"
     if (
-        page is None
-        or page.status != 200
+        page.status != 200
         or not page.url.startswith("https://")
         or job.req not in page.url
         or len(page.body) <= 500
     ):
-        return False
-    return not rules.has(_CLOSED, page.body.decode("utf-8", errors="replace"))
+        return "closed"
+    closed = rules.has(_CLOSED, page.body.decode("utf-8", errors="replace"))
+    return "closed" if closed else "live"
 
 
 def _last_path_component(url: str) -> str:
@@ -231,13 +239,22 @@ async def fetch_board(
                 continue
             try:
                 full = json.loads(await http.fetch(f"{base}/{row['id']}?pay_transparency=true"))
-            except (FeedError, ValueError):
+            except FeedError as error:
+                result.incomplete += error.transient  # a 404 means gone, no answer means unknown
+                continue
+            except ValueError:
                 continue
             if not isinstance(full, dict):
                 continue
             detail = {**row, **full}
         job = candidate(detail, board, now)
-        if job is None or not await verify(http, job):
+        if job is None:
+            continue
+        state = await verify(http, job)
+        if state == "unknown":
+            result.incomplete += 1
+            continue
+        if state == "closed":
             continue
         if job.opened is None and job.posting not in dated:
             await _fill_opened(http, job, now)

@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -24,6 +24,8 @@ class Scan:
     failed: list[str] = field(default_factory=list)
     checked: int = 0
     boards: list[BoardResult] = field(default_factory=list)  # one per board, in finish order
+    incomplete: list[str] = field(default_factory=list)  # boards with postings left unchecked
+    skipped: list[str] = field(default_factory=list)  # boards left out while they cool down
 
 
 async def _board(http: Http, line: str, now: datetime, dated: frozenset[str]) -> BoardResult:
@@ -43,7 +45,9 @@ async def run(
     dated: frozenset[str] = frozenset(),
     concurrency: int = DEFAULT_CONCURRENCY,
     progress: Progress | None = None,
+    skip: Collection[str] = (),
 ) -> Scan:
+    """Scan the boards. Lines in `skip` are not fetched: they are reported as skipped."""
     unique = list(dict.fromkeys(line.strip() for line in lines if line.strip()))
     gate = asyncio.Semaphore(concurrency)
     scan = Scan()
@@ -51,13 +55,21 @@ async def run(
 
     async def one(line: str) -> None:
         nonlocal done
-        async with gate:
-            result = await _board(http, line, now, dated)
+        if line in skip:
+            result = BoardResult(line, skipped=True)
+            board = parse_board(line)
+            scan.skipped.append(board.company if board else line)
+        else:
+            async with gate:
+                result = await _board(http, line, now, dated)
         scan.boards.append(result)
         scan.jobs += result.jobs
         scan.checked += result.checked
         if result.ok:
             scan.success.add(line)
+            if result.incomplete:
+                board = parse_board(line)
+                scan.incomplete.append(board.company if board else line)
         elif result.failed is not None:
             scan.failed.append(result.failed)
         done += 1

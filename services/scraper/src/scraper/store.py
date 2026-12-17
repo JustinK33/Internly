@@ -13,15 +13,18 @@ import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from scraper.ats import BoardResult
 from scraper.models import Item, Posting, RunStatus, Source
 from scraper.text import canonical
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 KEEP_RUNS = 50
+BREAKER_AFTER = 3  # failed reads in a row before a board is skipped
+COOL_DOWN = timedelta(minutes=15)  # the first skip, doubling for each further failure
+COOL_DOWN_MAX = timedelta(hours=6)
 
 _SCHEMA = """
 CREATE TABLE boards (line TEXT PRIMARY KEY, position INTEGER NOT NULL);
@@ -35,7 +38,8 @@ CREATE TABLE jobs (
 );
 CREATE INDEX jobs_board ON jobs (board);
 CREATE TABLE board_state (
-    line TEXT PRIMARY KEY, last_ok TEXT, last_error TEXT, last_error_at TEXT
+    line TEXT PRIMARY KEY, last_ok TEXT, last_error TEXT, last_error_at TEXT,
+    failures INTEGER NOT NULL DEFAULT 0, open_until TEXT, incomplete INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE runs (
     id TEXT PRIMARY KEY, started_at TEXT NOT NULL, finished_at TEXT, status TEXT NOT NULL,
@@ -77,6 +81,14 @@ class Store:
                 for statement in _SCHEMA.split(";"):
                     if statement.strip():
                         db.execute(statement)
+                db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        elif version == 1:
+            with self._tx() as db:  # the circuit breaker columns
+                db.execute("ALTER TABLE board_state ADD COLUMN failures INTEGER NOT NULL DEFAULT 0")
+                db.execute("ALTER TABLE board_state ADD COLUMN open_until TEXT")
+                db.execute(
+                    "ALTER TABLE board_state ADD COLUMN incomplete INTEGER NOT NULL DEFAULT 0"
+                )
                 db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     def close(self) -> None:
@@ -151,20 +163,23 @@ class Store:
             first = db.execute("SELECT 1 FROM jobs LIMIT 1").fetchone() is None
             new = removed = 0
             for result in results:
+                if result.skipped:
+                    continue  # not scanned, so nothing is known
                 if not result.ok:
-                    db.execute(
-                        "INSERT INTO board_state (line, last_error, last_error_at) "
-                        "VALUES (?, ?, ?) ON CONFLICT(line) DO UPDATE "
-                        "SET last_error = excluded.last_error, "
-                        "last_error_at = excluded.last_error_at",
-                        (result.line, "could not be read", stamp),
-                    )
+                    self._fail(db, result.line, now, "could not be read", 0)
                     continue
                 found: set[str] = set()
                 for job in result.jobs:
                     key = canonical(job.link)
                     found.add(key)
                     new += self._upsert(db, key, result.line, job, now)
+                if result.incomplete:
+                    # Some postings could not be checked, so a missing one may just be unchecked.
+                    # Keep what was confirmed, but remove nothing and do not count it as read.
+                    count = result.incomplete
+                    noun = "posting" if count == 1 else "postings"
+                    self._fail(db, result.line, now, f"{count} {noun} could not be checked", count)
+                    continue
                 rows = db.execute(
                     "SELECT key FROM jobs WHERE board = ? AND removed_at IS NULL", (result.line,)
                 ).fetchall()
@@ -175,10 +190,38 @@ class Store:
                 removed += len(gone)
                 db.execute(
                     "INSERT INTO board_state (line, last_ok) VALUES (?, ?) "
-                    "ON CONFLICT(line) DO UPDATE SET last_ok = ?",
-                    (result.line, stamp, stamp),
+                    "ON CONFLICT(line) DO UPDATE SET last_ok = excluded.last_ok, failures = 0, "
+                    "open_until = NULL, incomplete = 0",
+                    (result.line, stamp),
                 )
         return Applied(new, removed, first)
+
+    def _fail(
+        self, db: sqlite3.Connection, line: str, now: datetime, reason: str, incomplete: int
+    ) -> None:
+        """Record a failed or incomplete read, and open the breaker if that keeps happening."""
+        row = db.execute("SELECT failures FROM board_state WHERE line = ?", (line,)).fetchone()
+        failures = (row[0] if row else 0) + 1
+        open_until = None
+        if failures >= BREAKER_AFTER:
+            wait = min(COOL_DOWN_MAX, COOL_DOWN * 2 ** (failures - BREAKER_AFTER))
+            open_until = _text(now + wait)
+        db.execute(
+            "INSERT INTO board_state (line, last_error, last_error_at, failures, open_until, "
+            "incomplete) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(line) DO UPDATE SET "
+            "last_error = excluded.last_error, last_error_at = excluded.last_error_at, "
+            "failures = excluded.failures, open_until = excluded.open_until, "
+            "incomplete = excluded.incomplete",
+            (line, reason, _text(now), failures, open_until, incomplete),
+        )
+
+    def open_boards(self, now: datetime) -> dict[str, datetime]:
+        """Boards to leave alone for now, with when they are tried again."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT line, open_until FROM board_state WHERE open_until > ?", (_text(now),)
+            ).fetchall()
+        return {line: _moment(until) for line, until in rows if until}  # type: ignore[misc]
 
     def jobs(self, since: datetime | None = None, include_removed: bool = False) -> list[Item]:
         sql = "SELECT data, removed_at FROM jobs WHERE 1 = 1"
@@ -207,7 +250,8 @@ class Store:
             rows = self._db.execute(
                 "SELECT b.line, "
                 "(SELECT COUNT(*) FROM jobs j WHERE j.board = b.line AND j.removed_at IS NULL), "
-                "s.last_ok, s.last_error, s.last_error_at "
+                "s.last_ok, s.last_error, s.last_error_at, "
+                "COALESCE(s.failures, 0), s.open_until, COALESCE(s.incomplete, 0) "
                 "FROM boards b LEFT JOIN board_state s ON s.line = b.line ORDER BY b.position"
             ).fetchall()
         return [
@@ -217,8 +261,11 @@ class Store:
                 last_ok=_moment(ok),
                 last_error=error,
                 last_error_at=_moment(error_at),
+                failures=failures,
+                skipped_until=_moment(until),
+                incomplete=incomplete,
             )
-            for line, count, ok, error, error_at in rows
+            for line, count, ok, error, error_at, failures, until, incomplete in rows
         ]
 
     # Runs

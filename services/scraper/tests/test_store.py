@@ -200,3 +200,143 @@ def test_runs_are_kept_and_trimmed(store: Store) -> None:
     )
     store.save_run(done)
     assert store.last_success() == start + timedelta(seconds=30)
+
+
+# Incomplete boards: some postings could not be checked, so nothing may be called removed
+
+
+def incomplete(line: str, count: int, *jobs: Posting) -> BoardResult:
+    return BoardResult(line, jobs=list(jobs), checked=len(jobs) + count, incomplete=count, ok=True)
+
+
+def test_an_incomplete_board_stores_what_it_confirmed_but_removes_nothing(store: Store) -> None:
+    store.apply([ok(A, posting("a"), posting("b"))], T0)
+    later = T0 + timedelta(minutes=15)
+    store.apply([incomplete(A, 1, posting("a", now=later), posting("n", now=later))], later)
+    assert titles(store) == ["a", "b", "n"]  # b could not be checked, so it stays; n is new
+
+
+def test_an_incomplete_board_is_not_read_ok_and_says_why(store: Store) -> None:
+    store.seed_boards([A])
+    store.apply([ok(A, posting("a"))], T0)
+    later = T0 + timedelta(minutes=15)
+    store.apply([incomplete(A, 2, posting("a", now=later))], later)
+    [source] = store.sources()
+    assert source.last_ok == T0  # not advanced: the app must not clear `checked` from this read
+    assert source.last_error == "2 postings could not be checked"
+    assert source.last_error_at == later and source.incomplete == 2 and source.failures == 1
+
+
+def test_one_posting_is_worded_in_the_singular(store: Store) -> None:
+    store.seed_boards([A])
+    store.apply([incomplete(A, 1)], T0)
+    assert store.sources()[0].last_error == "1 posting could not be checked"
+
+
+def test_the_next_complete_read_removes_what_is_really_gone(store: Store) -> None:
+    store.apply([ok(A, posting("a"), posting("b"))], T0)
+    store.apply([incomplete(A, 1, posting("a"))], T0 + timedelta(minutes=15))
+    store.apply([ok(A, posting("a"))], T0 + timedelta(minutes=30))
+    assert titles(store) == ["a"]
+
+
+# The circuit breaker
+
+
+def fails(store: Store, times: int, start: datetime = T0, line: str = A) -> datetime:
+    now = start
+    for _ in range(times):
+        store.apply([failed(line)], now)
+        now += timedelta(minutes=1)
+    return now - timedelta(minutes=1)  # when the last failure happened
+
+
+def test_a_board_that_keeps_failing_is_skipped_for_a_while(store: Store) -> None:
+    store.seed_boards([A, B])
+    last = fails(store, 2)
+    assert store.open_boards(last) == {}  # two failures are not enough
+    last = fails(store, 1, start=last + timedelta(minutes=1))
+    assert store.open_boards(last) == {A: last + timedelta(minutes=15)}
+    assert store.open_boards(last + timedelta(minutes=15)) == {}  # the cool-down is over
+    [first, second] = store.sources()
+    assert (first.failures, first.skipped_until) == (3, last + timedelta(minutes=15))
+    assert (second.failures, second.skipped_until) == (0, None)
+
+
+def test_the_cool_down_doubles_and_stops_at_six_hours(store: Store) -> None:
+    now = T0
+    waits = []
+    for _ in range(12):
+        store.apply([failed(A)], now)
+        open_until = store.open_boards(now).get(A)
+        waits.append(None if open_until is None else (open_until - now).total_seconds() / 60)
+        now += timedelta(hours=7)  # long enough that each try follows a finished cool-down
+    assert waits == [None, None, 15, 30, 60, 120, 240, 360, 360, 360, 360, 360]
+
+
+def test_one_good_read_closes_the_breaker(store: Store) -> None:
+    last = fails(store, 4)
+    assert A in store.open_boards(last)
+    store.apply([ok(A, posting("a"))], last + timedelta(hours=1))
+    assert store.open_boards(last + timedelta(hours=1)) == {}
+    store.seed_boards([A])
+    assert store.sources()[0].failures == 0
+
+
+def test_incomplete_reads_count_towards_the_breaker(store: Store) -> None:
+    now = T0
+    for _ in range(3):
+        store.apply([incomplete(A, 1)], now)
+        now += timedelta(minutes=1)
+    assert A in store.open_boards(now)
+
+
+def test_a_skipped_board_is_left_exactly_as_it_was(store: Store) -> None:
+    store.seed_boards([A])
+    last = fails(store, 3)
+    before = store.sources()
+    store.apply([BoardResult(A, skipped=True)], last + timedelta(minutes=5))
+    assert store.sources() == before
+
+
+# Opening a database written by the first version
+
+
+def test_a_version_1_database_is_upgraded_and_keeps_its_data(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    db = sqlite3.connect(path, isolation_level=None)
+    db.executescript(
+        """
+        CREATE TABLE boards (line TEXT PRIMARY KEY, position INTEGER NOT NULL);
+        CREATE TABLE jobs (key TEXT PRIMARY KEY, board TEXT NOT NULL, data TEXT NOT NULL,
+            first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, removed_at TEXT);
+        CREATE TABLE board_state (line TEXT PRIMARY KEY, last_ok TEXT, last_error TEXT,
+            last_error_at TEXT);
+        CREATE TABLE runs (id TEXT PRIMARY KEY, started_at TEXT NOT NULL, finished_at TEXT,
+            status TEXT NOT NULL, data TEXT NOT NULL);
+        INSERT INTO boards VALUES ('ashby:a:A', 0);
+        INSERT INTO board_state VALUES ('ashby:a:A', '2026-12-15T12:00:00.000000Z', NULL, NULL);
+        PRAGMA user_version = 1;
+        """
+    )
+    job = posting("a").model_dump_json(by_alias=True)
+    db.execute(
+        "INSERT INTO jobs VALUES (?, ?, ?, ?, ?, NULL)",
+        (
+            "https://jobs.example.com/a",
+            A,
+            job,
+            "2026-12-15T12:00:00.000000Z",
+            "2026-12-15T12:00:00.000000Z",
+        ),
+    )
+    db.close()
+
+    store = Store(path)
+    assert titles(store) == ["a"]
+    [source] = store.sources()
+    assert (source.line, source.last_ok, source.failures, source.skipped_until) == (A, T0, 0, None)
+    assert store.apply([failed(A)], T0 + timedelta(minutes=1)).removed == 0  # new columns work
+    with sqlite3.connect(path) as raw:
+        assert raw.execute("PRAGMA user_version").fetchone()[0] == 2
+    Store(path)  # opening it again changes nothing and does not fail
