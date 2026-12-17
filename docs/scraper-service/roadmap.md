@@ -57,14 +57,23 @@ Tests run two consecutive scans against a fake of the sites and show new, unchan
 
 ## Phase 4: Swift client
 
-Work:
-- Add a client in the app that reads jobs from the service.
-- Gate it with a setting, and fall back to the built-in scanner when the service is unreachable.
-- The app trusts the service's output and does not re-run rules.
-- Once stable, delete the built-in fetch path and the Swift `Rules`, so one copy of the rules remains.
+Status: done, except deleting the Swift scanner, which moved to after Phase 6.
 
-Exit check: Discover shows the same openings with the service on and off.
-UI is checked in the running app, not only through tests.
+Work:
+- A client in the app (`Service.swift`) that starts a scan, follows its progress, and reads the postings and which boards were read.
+- A Settings toggle, off by default, and an address field that only accepts this Mac.
+- When the service is on but not running, the app falls back to the built-in scanner and says so in the report line.
+  When the service answers with an error, the app shows it and changes nothing.
+- The Settings board list is sent to the service with `PUT /v1/sources`, and a refused list shows the lines that were refused.
+- The app trusts the service's output and does not re-run rules.
+- Postings are merged with the same code as before, so the app's own data (stage, path, hidden, first seen) is never overwritten.
+
+Not done on purpose: deleting the built-in fetch path and the Swift `Rules`.
+Until Phase 6 bundles the service into the app, the service has to be started by hand, so the built-in scanner stays as the fallback.
+`Rules.category` and `Rules.categories` stay in any case, because Discover uses them for the role filter.
+
+Exit check: met, see the verification notes in the commit history and `Scripts/service-e2e.sh`.
+That script scans with the real service and the built-in scanner and compares the libraries they produce.
 
 ## Phase 5: reliability
 
@@ -82,6 +91,10 @@ Work:
 - Decide the packaging approach (see open questions) and prove it with a spike first.
 - Extend `build.sh` to place the sidecar in `Internly.app` and sign it.
 - App launches the sidecar, waits for health, passes the token, and stops it on quit.
+- Make the service the default, then delete the built-in fetch path (`Scanner.run`, `Scanner.board`, `Scanner.candidate`) and the Swift `Rules` that only it uses.
+  Keep `Rules.category` and `Rules.categories` for the role filter, and move `Scanner.verify` (checked before opening an apply link) into the app.
+  `Scripts/rules-golden.sh` and `Scripts/parity.sh` need the Swift code, so they go with it.
+  The golden corpus stays as the frozen definition of the rules.
 
 Exit check: a clean `./build.sh` produces an app that works on a Mac without a developer Python install.
 

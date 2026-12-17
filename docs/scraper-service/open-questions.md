@@ -42,6 +42,7 @@ Each scan costs 174 feed requests plus one page check per eligible posting.
 
 A random token passed at launch is the current idea.
 Confirm that is enough for a service bound to `127.0.0.1`, and how the token is handed over (environment variable or stdin, not a file or command line argument).
+Until then the app only talks to `127.0.0.1` or `localhost`, and sends no credentials, so the board list cannot be sent to another machine by a typo in Settings.
 
 ## Retention
 

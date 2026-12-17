@@ -46,6 +46,15 @@ Checks run about every 15 minutes while the app is running and your Mac is awake
 Availability depends on each employer's public feed.
 When the opening date is unknown, the app labels the first discovery date separately.
 
+## Optional scraper service
+
+The app checks the boards itself by default.
+Settings has a "Scraper service" switch that makes it read openings from a helper service on this Mac instead.
+The service remembers when each opening first appeared, and it keeps checking while the app is closed.
+It is not part of the app bundle yet, so start it by hand first.
+See [services/scraper](services/scraper/README.md).
+If the service is switched on but not running, the app falls back to its own scanner and says so on the openings line.
+
 ## Track applications
 
 Import a CSV or the first worksheet of an XLSX file from Applications.
