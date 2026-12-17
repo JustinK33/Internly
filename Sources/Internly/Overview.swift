@@ -50,7 +50,11 @@ struct Overview: View {
             Divider()
             Text("Current stages").font(.title2.bold())
             ForEach(Stage.allCases.dropFirst(), id: \.self) { stage in
-              let count = apps.filter { $0.stage == stage }.count
+              // Interview counts every application that had an interview, like the chart above does.
+              let count =
+                stage == .interview
+                ? apps.filter { $0.steps.contains { $0.stage == .interview } }.count
+                : apps.filter { $0.stage == stage }.count
               HStack {
                 Text(stage.rawValue).frame(width: 130, alignment: .leading)
                 ProgressView(value: Double(count), total: Double(max(1, apps.count))).tint(
