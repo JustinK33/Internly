@@ -42,14 +42,18 @@ They are removed in Phase 4.
 
 ## Phase 3: store and scheduler
 
-Work:
-- SQLite schema and migrations.
-- First-seen, last-seen and removed-at tracking.
-  A failed fetch never marks jobs removed.
-- Scheduler that repeats the scan about every 15 minutes.
-- `POST /v1/runs`, `GET /v1/runs/{id}`, `GET /v1/sources`, `PUT /v1/sources`.
+Status: done.
 
-Exit check: two consecutive runs against a fixture server show new, unchanged and removed jobs correctly, including the failed-fetch case.
+Work:
+- SQLite store with a versioned schema, first-seen, last-seen and removed-at tracking, and per-board health.
+  A failed or skipped board never marks jobs removed, and a scan is applied in one transaction.
+- A scheduler that scans every 15 minutes (`SCRAPER_INTERVAL`, `0` turns it off), and at startup if the last good scan is stale.
+- The board list is owned by the service: `GET` and `PUT /v1/sources`.
+- `GET /v1/jobs?since=&includeRemoved=` for incremental sync, and run history that survives restarts.
+- Run results report how many postings were new and removed, and whether it was the first scan, so the app can skip alerts on the first one.
+
+Exit check: met.
+Tests run two consecutive scans against a fake of the sites and show new, unchanged and removed postings, a failed board that removes nothing, and a returning posting that is revived.
 
 ## Phase 4: Swift client
 

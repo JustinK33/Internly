@@ -45,8 +45,9 @@ Confirm that is enough for a service bound to `127.0.0.1`, and how the token is 
 
 ## Retention
 
-How long do we keep removed jobs and their events?
-Forever is cheap with SQLite, but it affects the size of the app's data folder.
+Phase 3 keeps removed jobs forever and the last 50 runs.
+That is cheap with SQLite at this size, but the database lives in the app's data folder and only grows.
+Decide on a cleanup rule (for example, drop postings removed for more than a year) before shipping the app with the service.
 
 ## Source list ownership
 

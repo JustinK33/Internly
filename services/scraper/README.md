@@ -3,9 +3,10 @@
 Scrapes job postings from employer boards and serves them to the Internly app.
 Design and plan are in [docs/scraper-service](../../docs/scraper-service/architecture.md).
 
-Status: Phase 2.
+Status: Phase 3.
 The service reads Greenhouse, Lever and Ashby boards, applies the eligibility rules, and serves the result.
-Results are kept in memory, and the app does not use the service yet.
+Results are stored in SQLite, so the service remembers when it first saw each posting and notices when one disappears.
+The app does not use the service yet.
 
 ## Setup
 
@@ -20,11 +21,25 @@ python3.13 -m venv .venv
 ## Run
 
 ```bash
-.venv/bin/uvicorn scraper.app:app --host 127.0.0.1 --port 8765
+.venv/bin/uvicorn scraper.app:create_app --factory --host 127.0.0.1 --port 8765
 curl -X POST http://127.0.0.1:8765/v1/runs
 curl http://127.0.0.1:8765/v1/runs/<id>
 curl http://127.0.0.1:8765/v1/jobs
+curl http://127.0.0.1:8765/v1/sources
 ```
+
+The service scans by itself every 15 minutes, and once at startup if the last good scan is older than that.
+`POST /v1/runs` starts a scan now.
+`PUT /v1/sources` with `{"boards": [...]}` replaces the board list.
+`GET /v1/jobs?since=<time>&includeRemoved=true` returns what changed, including postings that were removed.
+
+Settings are environment variables.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SCRAPER_DB` | `~/Library/Application Support/Internly/scraper.db` | Database file. |
+| `SCRAPER_INTERVAL` | `900` | Seconds between scans. `0` turns the scheduler off. |
+| `SCRAPER_CONCURRENCY` | `6` | Boards read at once. |
 
 A scan of the 174 default boards takes about 30 seconds.
 `POST /v1/runs` accepts an optional body, `{"boards": ["greenhouse:figma:Figma"]}`, to scan other boards.
@@ -51,6 +66,9 @@ They run the adapters against an in-memory fake of the three sites (`tests/fakew
 | `src/scraper/runner.py` | Scans many boards, a few at a time. A failed board never stops the others. |
 | `src/scraper/fetch.py` | HTTP with timeouts and a per-host request cap. |
 | `src/scraper/boards.txt` | The default board list, copied from `Scanner.defaults`. |
+| `src/scraper/store.py` | SQLite: boards, jobs with first seen and removed, runs. A scan is applied in one transaction. |
+| `src/scraper/scheduler.py` | Repeats a scan on an interval. A crashing scan is retried after the interval, not at once. |
+| `src/scraper/config.py` | Settings from the environment. |
 | `src/scraper/app.py` | The HTTP API. |
 | `src/scraper/models.py` | The wire contract. It mirrors the posting fields of the app's `Job`. |
 
@@ -69,6 +87,8 @@ The rules were ported from Swift, and the Swift code is still the reference unti
 Two scripts compare them.
 
 - `Scripts/rules-golden.sh` records what the Swift code returns for `tests/fixtures/rules_inputs.json` into `rules_golden.json`.
-  The Python tests assert the same outputs. Rerun it only if you add inputs.
+  The Python tests assert the same outputs.
+  Rerun it only if you add inputs.
 - `Scripts/parity.sh <out dir>` scans the default boards with both scanners and diffs the results.
-  It needs the network. See [the parity report](../../docs/scraper-service/parity-report.md).
+  It needs the network.
+  See [the parity report](../../docs/scraper-service/parity-report.md).

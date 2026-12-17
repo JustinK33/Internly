@@ -42,12 +42,17 @@ flowchart LR
 
 ## Components
 
-- API: small HTTP server bound to `127.0.0.1` on a random port. The app passes a random token at launch and sends it on every request.
-- Scheduler: replaces the app's 15 minute timer. Runs even when the UI is idle, but only while the sidecar is alive.
+- API: small HTTP server bound to `127.0.0.1` on a random port.
+  The app passes a random token at launch and sends it on every request.
+- Scheduler: replaces the app's 15 minute timer.
+  Runs even when the UI is idle, but only while the sidecar is alive.
 - Source adapters: one per source, all implementing the same interface (below).
-- Eligibility rules: a pure module ported from `Rules` (category, term, salary, undergraduate, US). It takes posting text and returns `session`, `pay`, `mode` or a rejection. Pure functions with no I/O, so they are easy to test and to run on any worker.
+- Eligibility rules: a pure module ported from `Rules` (category, term, salary, undergraduate, US).
+  It takes posting text and returns `session`, `pay`, `mode` or a rejection.
+  Pure functions with no I/O, so they are easy to test and to run on any worker.
 - Normalizer: converts each adapter's raw record into the app's `Job` posting fields, calling the rules module.
-- Store: SQLite in WAL mode, owned by the service. The app reads through the API, never the file.
+- Store: SQLite in WAL mode, owned by the service.
+  The app reads through the API, never the file.
 - Rate limiter and circuit breaker: a budget per host, backoff on 429 and 5xx, and a breaker that stops hitting a source that keeps failing.
 - Observability: structured logs, per-source health (last success, last error, counts).
 
@@ -81,12 +86,18 @@ The service emits the posting half of `Job`, with the same field names, so the a
 
 Rules for the contract:
 
-- The service never sends or reads application data. Paths, stages and history stay in the app and in `Library`.
-- Field names and meanings match `Job` exactly. `link` is the apply URL, `posting` is the posting page, `req` is the requisition id, `source` is the board line such as `greenhouse:figma:Figma`.
-- `seen` is when the service first saw the posting. `checked` is when it last confirmed the posting is live.
+- The service never sends or reads application data.
+  Paths, stages and history stay in the app and in `Library`.
+- Field names and meanings match `Job` exactly.
+  `link` is the apply URL, `posting` is the posting page, `req` is the requisition id, `source` is the board line such as `greenhouse:figma:Figma`.
+- `seen` is when the service first saw the posting.
+  `checked` is when it last confirmed the posting is live.
 - Service-only metadata that `Job` has no field for (for example a removed-at time) goes in a separate envelope next to the job, not inside it, so `Job` stays unchanged.
-- Dedupe and merge stay in the app. `Job.same()` and `Library.merge()` remain the authority on whether two postings are one application. The service keeps its own canonical-URL key only to avoid storing duplicates.
-- The API is versioned in the URL (`/v1/...`). The schema is written down in Phase 1 of the [roadmap](roadmap.md) as a copy of `Job`'s posting fields, with a test that decodes sample responses into the real Swift `Job`.
+- Dedupe and merge stay in the app.
+  `Job.same()` and `Library.merge()` remain the authority on whether two postings are one application.
+  The service keeps its own canonical-URL key only to avoid storing duplicates.
+- The API is versioned in the URL (`/v1/...`).
+  The schema is written down in Phase 1 of the [roadmap](roadmap.md) as a copy of `Job`'s posting fields, with a test that decodes sample responses into the real Swift `Job`.
 
 `session`, `pay` and `mode` are produced by `Rules` today, and the parser drops postings that fail them.
 The service runs the rules (see below), so every posting it sends is already eligible and has these fields filled in.
@@ -102,15 +113,22 @@ The service runs the rules (see below), so every posting it sends is already eli
 
 ## Concurrency
 
-- ATS tier: asyncio with `httpx`. Hundreds of boards are cheap because the work is waiting on the network. Concurrency is capped globally and per host.
-- Board tier (later): JobSpy-derived adapters are synchronous. Run them in a thread pool, one slot per board, with their own delays.
+- ATS tier: asyncio with `httpx`.
+  Hundreds of boards are cheap because the work is waiting on the network.
+  Concurrency is capped globally and per host.
+- Board tier (later): JobSpy-derived adapters are synchronous.
+  Run them in a thread pool, one slot per board, with their own delays.
 
 ## Storage
 
-SQLite tables, roughly: `sources`, `jobs`, `job_events` (seen, changed, removed), `runs`, `source_health`.
-Dedupe key is the canonical URL, ported from `String.canonical`.
-A job missing from a successful fetch of its board is marked removed, not deleted.
-A failed fetch must never mark anything removed.
+SQLite (WAL mode) through the standard library, behind a small `Store` class.
+Tables: `boards` (the list, seeded from `boards.txt` on first run), `jobs`, `board_state` (last good read and last error per board) and `runs` (the last 50).
+A job is keyed by its canonical apply URL, ported from `String.canonical`, and stores the posting as JSON plus first seen, last seen and removed-at.
+A scan is applied in one transaction, so a crash leaves the database as it was.
+A job missing from a successful read of its board is marked removed, not deleted, and is revived if it returns, keeping its original first-seen time.
+A board that failed, or was not part of the scan, never removes anything.
+Postings keep the first `seen` and the first known `opened` date, and take everything else from the latest feed.
+The schema version is in `PRAGMA user_version`, and a database from a newer version is refused, not overwritten.
 
 ## Where today's Swift code goes
 
@@ -130,9 +148,11 @@ A failed fetch must never mark anything removed.
 
 Scale means more sources, more concurrency and more reliability, in this order.
 
-1. One process, one event loop, global and per-host caps. Enough for hundreds of boards.
+1. One process, one event loop, global and per-host caps.
+   Enough for hundreds of boards.
 2. A worker pool inside the same machine if a single loop saturates, for example for HTML parsing.
-3. If hosting is ever chosen: the same code in a container, Postgres instead of SQLite, a queue between the scheduler and workers. The adapter and schema contracts do not change, which is why they are fixed first.
+3. If hosting is ever chosen: the same code in a container, Postgres instead of SQLite, a queue between the scheduler and workers.
+   The adapter and schema contracts do not change, which is why they are fixed first.
 
 ## Non-goals for now
 

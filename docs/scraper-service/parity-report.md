@@ -30,6 +30,15 @@ I have not found the exact cause, so treat "transient" as the best explanation a
 It is also the argument for Phase 5.
 Neither scanner retries, and a single dropped connection loses a whole board for that run.
 
+## Second comparison run (after Phase 3)
+
+Repeated after the store and scheduler were added, because the runner changed.
+The 74 postings and all their fields were identical again.
+This time Python lost one board (Tinder) and Swift read everything.
+The Tinder feed answered 200 on three direct requests afterwards, so it was transient too.
+Across the two runs each scanner lost one board to a one-off failure, both times on a large Lever feed (over 1 MB) while the two scanners ran at once.
+That is the evidence for retries in Phase 5.
+
 ## Other runs
 
 - The service alone scanned the same boards in 27 seconds: 174 boards, 23,596 entries checked, 74 postings, 0 failures.
