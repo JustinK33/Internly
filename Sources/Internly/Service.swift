@@ -30,6 +30,7 @@ struct ServiceScan {
   var run: RunInfo
   var jobs: [Job]
   var readOK: Set<String>
+  var boardsRead: Int  // company boards read, not counting the built-in Simplify list
 }
 
 struct BoardList {
@@ -118,7 +119,9 @@ struct ServiceClient {
       let ok = $0.lastOk ?? .distantPast
       return ok >= run.startedAt || ($0.builtIn == true && Date().timeIntervalSince(ok) < 5 * 3600)
     }
-    return ServiceScan(run: run, jobs: live, readOK: Set(read.map(\.line)))
+    return ServiceScan(
+      run: run, jobs: live, readOK: Set(read.map(\.line)),
+      boardsRead: read.filter { $0.builtIn != true }.count)
   }
 
   private func send(_ method: String, _ path: String, body: Data? = nil, timeout: Double = 20)
