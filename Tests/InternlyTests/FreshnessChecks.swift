@@ -86,6 +86,15 @@ func verifyFreshness() {
   precondition(mine.jobs.map(\.title) == ["keep"] && mine.values[drop.id.uuidString] == nil)
   precondition(mine.values[keep.id.uuidString]?["Notes"] == "y")
 
+  // A posting that does not say how the work is done could be any of the three
+  var unknown = opening("u"); unknown.mode = "Unspecified"
+  var remote = opening("r"); remote.mode = "Remote"
+  var blank = opening("b2"); blank.mode = ""
+  precondition(unknown.modeLabel == "Onsite, Hybrid, Remote" && blank.modeLabel == unknown.modeLabel)
+  precondition(remote.modeLabel == "Remote")
+  precondition(unknown.offers("Hybrid") && unknown.offers("") && blank.offers("Onsite"))
+  precondition(remote.offers("Remote") && remote.offers("") && !remote.offers("Hybrid"))
+
   // Only company boards are checked before opening the apply page
   var board = opening("b"); board.source = "greenhouse:a:A"
   var listed = opening("l"); listed.source = "simplify:summer2027"

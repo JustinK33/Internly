@@ -237,6 +237,10 @@ struct Job: Codable, Identifiable, Hashable {
   static let freshFor: TimeInterval = 7 * 86400
   // Postings from the Simplify list link to any employer site, so the page check that works for
   // Greenhouse, Lever and Ashby cannot pass for them. The list's own `active` flag is their check.
+  // Many postings do not say how the work is done. Then it could be any of the three.
+  var modeKnown: Bool { ["Remote", "Hybrid", "Onsite"].contains(mode) }
+  var modeLabel: String { modeKnown ? mode : "Onsite, Hybrid, Remote" }
+  func offers(_ work: String) -> Bool { work.isEmpty || !modeKnown || mode == work }
   var isFromList: Bool { source.hasPrefix("simplify:") }
   var needsCheck: Bool { !source.isEmpty && !isFromList }
   var postedAt: Date { opened ?? seen }
