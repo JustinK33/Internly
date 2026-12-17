@@ -76,6 +76,7 @@ struct Discover: View {
       if let current {
         if layout == "Split" {
           HStack(spacing: 0) {
+            ScrollViewReader { proxy in
             ScrollView {
               LazyVStack(alignment: .leading, spacing: 12) {
                 Button(newest ? "↓ Newest first" : "↑ Oldest first") { newest.toggle() }
@@ -85,7 +86,7 @@ struct Discover: View {
                   \.company)
                 ForEach(companies, id: \.self) { company in
                   let group = groups[company] ?? []
-                  Divider()
+                  Divider().id(company)
                   Button {
                     if expandedCompanies.contains(company) {
                       expandedCompanies.remove(company)
@@ -126,6 +127,20 @@ struct Discover: View {
                   }
                 }
               }.padding(18)
+            }.onChange(of: jobs.map(\.id)) { old, new in
+              // The job on screen was applied to, dismissed or deleted. Stay with its company and
+              // keep that company in view, because the group moves in a list sorted by date.
+              // With nothing chosen yet, the pane shows the first job.
+              guard let gone = store.selected ?? old.first, !new.contains(gone), old.contains(gone)
+              else { return }
+              let company = store.db.jobs.first { $0.id == gone }?.company
+              let sibling = jobs.first { $0.company == company }
+              let index = min(old.firstIndex(of: gone) ?? 0, max(0, new.count - 1))
+              guard let next = sibling ?? (new.isEmpty ? nil : jobs[index]) else { return }
+              store.selected = next.id
+              expandedCompanies.insert(next.company)
+              withAnimation { proxy.scrollTo(next.company, anchor: .top) }
+            }
             }.frame(minWidth: 340, idealWidth: 410, maxWidth: 480)
             Divider()
             ScrollView { JobDetails(store: store, job: current).padding(26) }.id(current.id).frame(
