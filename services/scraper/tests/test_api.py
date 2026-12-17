@@ -3,6 +3,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import httpx2 as httpx
 import pytest
 from fakeweb import FakeWeb
 from fastapi.testclient import TestClient
@@ -26,7 +27,7 @@ def site(delay: float = 0, rows: list[dict[str, Any]] | None = None) -> FakeWeb:
 
 
 def config(tmp_path: Path, interval: float = 0) -> Config:
-    return Config(db=tmp_path / "scraper.db", interval=interval, concurrency=6)
+    return Config(db=tmp_path / "scraper.db", interval=interval, concurrency=6, host_rps=0)
 
 
 def wait_until_done(client: TestClient, run_id: str) -> dict[str, Any]:
@@ -273,3 +274,130 @@ def test_a_manual_run_and_the_scheduler_never_overlap(tmp_path: Path) -> None:
             time.sleep(0.07)
         time.sleep(0.3)
     assert web.max_inflight <= 2  # one board scan at a time: the feed, then one page check
+
+
+# Reliability
+
+
+async def no_wait(_: float) -> None:
+    pass
+
+
+def gone_board(web: FakeWeb) -> None:
+    web.routes.pop(FEED, None)  # the feed 404s from now on
+
+
+def test_a_board_that_keeps_failing_is_skipped_and_a_forced_run_tries_it_anyway(
+    tmp_path: Path,
+) -> None:
+    web = site()
+    app = create_app(client=web.client(), boards=[BOARD], config=config(tmp_path))
+    with TestClient(app) as client:
+        gone_board(web)
+        for _ in range(3):
+            assert scan(client)["failed"] == ["Acme"]
+        before = web.requests.count(FEED)
+        run = scan(client)
+        assert run["skipped"] == ["Acme"] and run["failed"] == [] and run["status"] == "done"
+        assert web.requests.count(FEED) == before  # not fetched
+        [source] = client.get("/v1/sources").json()["sources"]
+        assert source["failures"] == 3 and source["skippedUntil"] is not None
+        assert scan(client, force=True)["failed"] == ["Acme"]  # tried although it is cooling down
+        assert scan(client, boards=[BOARD])["failed"] == ["Acme"]  # naming a board does too
+
+
+def test_a_board_that_recovers_is_scanned_normally_again(tmp_path: Path) -> None:
+    web = site()
+    app = create_app(client=web.client(), boards=[BOARD], config=config(tmp_path))
+    with TestClient(app) as client:
+        good = web.routes.pop(FEED)
+        for _ in range(3):
+            scan(client)
+        web.routes[FEED] = good
+        run = scan(client, force=True)
+        assert run["failed"] == [] and run["jobs"] == 1
+        [source] = client.get("/v1/sources").json()["sources"]
+        assert source["failures"] == 0 and source["skippedUntil"] is None
+        assert scan(client)["skipped"] == []
+
+
+def test_a_posting_that_could_not_be_checked_is_not_removed(tmp_path: Path) -> None:
+    web = site()
+    app = create_app(client=web.client(), boards=[BOARD], config=config(tmp_path), sleep=no_wait)
+    with TestClient(app) as client:
+        scan(client)
+        assert len(client.get("/v1/jobs").json()["jobs"]) == 1
+        web.page(APPLY, status=503)  # the apply page cannot be checked right now
+        run = scan(client)
+        assert run["incomplete"] == ["Acme"] and run["removed"] == 0 and run["failed"] == []
+        assert len(client.get("/v1/jobs").json()["jobs"]) == 1, "it must not look removed"
+        [source] = client.get("/v1/sources").json()["sources"]
+        assert source["incomplete"] == 1 and source["lastError"] == "1 posting could not be checked"
+        web.page(APPLY)  # back to normal
+        assert scan(client)["incomplete"] == []
+
+
+def test_a_posting_that_really_closed_is_removed(tmp_path: Path) -> None:
+    web = site()
+    app = create_app(client=web.client(), boards=[BOARD], config=config(tmp_path), sleep=no_wait)
+    with TestClient(app) as client:
+        scan(client)
+        web.page(APPLY, status=404)
+        run = scan(client)
+        assert run["removed"] == 1 and run["incomplete"] == []
+        assert client.get("/v1/jobs").json()["jobs"] == []
+
+
+def test_a_throttled_request_is_retried_inside_a_scan(tmp_path: Path) -> None:
+    web = site()
+    flaky = {"left": 2}
+    good = web.routes[FEED]
+
+    def throttle() -> Any:  # noqa: ANN401
+        if flaky["left"] > 0:
+            flaky["left"] -= 1
+            return httpx.Response(429, headers={"retry-after": "1"})
+        return good()
+
+    web.routes[FEED] = throttle
+    app = create_app(client=web.client(), boards=[BOARD], config=config(tmp_path), sleep=no_wait)
+    with TestClient(app) as client:
+        run = scan(client)
+        assert run["failed"] == [] and run["jobs"] == 1
+        stats = client.get("/v1/stats").json()
+        assert stats["hosts"]["api.ashbyhq.com"]["throttled"] == 2
+        assert stats["hosts"]["api.ashbyhq.com"]["retries"] == 2
+
+
+def test_stats_report_uptime_hosts_and_the_last_run(tmp_path: Path) -> None:
+    app = create_app(client=site().client(), boards=[BOARD], config=config(tmp_path))
+    with TestClient(app) as client:
+        empty = client.get("/v1/stats").json()
+        assert empty["lastRun"] is None and empty["hosts"] == {} and empty["uptimeSeconds"] >= 0
+        run = scan(client)
+        stats = client.get("/v1/stats").json()
+        assert stats["lastRun"]["id"] == run["id"]
+        assert stats["hosts"]["api.ashbyhq.com"]["requests"] >= 1
+
+
+def test_each_run_leaves_one_summary_line_in_the_log(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    app = create_app(
+        client=site().client(), boards=[BOARD, "ashby:gone:Gone"], config=config(tmp_path)
+    )
+    with caplog.at_level("INFO", logger="scraper.app"), TestClient(app) as client:
+        run = scan(client)
+    [line] = [r.getMessage() for r in caplog.records if r.getMessage().startswith("run=")]
+    assert line.startswith(f"run={run['id']} status=done boards=2 read=1 failed=1 incomplete=0 ")
+    assert "skipped=0" in line and "jobs=1" in line and "new=1" in line and "duration=" in line
+
+
+def test_the_service_logs_at_info_level_even_when_nothing_configured_logging(
+    tmp_path: Path,
+) -> None:
+    import logging
+
+    logging.getLogger("scraper").setLevel(logging.WARNING)
+    create_app(client=site().client(), boards=[BOARD], config=config(tmp_path))
+    assert logging.getLogger("scraper").getEffectiveLevel() == logging.INFO

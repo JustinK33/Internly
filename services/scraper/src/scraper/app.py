@@ -1,8 +1,9 @@
 import asyncio
 import contextlib
 import logging
+import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated
@@ -14,7 +15,7 @@ from scraper import __version__, runner, scheduler
 from scraper.ats import parse_board
 from scraper.boards import default_boards
 from scraper.config import Config, from_env
-from scraper.fetch import Http, new_client
+from scraper.fetch import Http, Retry, new_client
 from scraper.models import (
     Health,
     Jobs,
@@ -22,10 +23,21 @@ from scraper.models import (
     RunStatus,
     Sources,
     SourcesRequest,
+    Stats,
 )
 from scraper.store import Store
 
 log = logging.getLogger(__name__)
+
+
+def _set_up_logging() -> None:
+    """Show the service's own messages. Under uvicorn nothing else configures logging for them."""
+    logger = logging.getLogger("scraper")
+    logger.setLevel(logging.INFO)
+    if not logging.getLogger().handlers and not logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+        logger.addHandler(handler)
 
 
 class State:
@@ -36,43 +48,84 @@ class State:
         self.runs: dict[str, RunStatus] = {}  # runs of this process, live while they run
         self.current: RunStatus | None = None
         self.task: asyncio.Task[None] | None = None
+        self.last: RunStatus | None = None
+        self.started = time.monotonic()
 
 
-async def _execute(state: State, run: RunStatus, lines: list[str]) -> None:
+def _retries(state: State) -> int:
+    return sum(s.retries for s in state.http.stats.values())
+
+
+async def _execute(state: State, run: RunStatus, lines: list[str], breaker: bool) -> None:
     async def progress(done: int, total: int) -> None:
         run.done, run.total = done, total
 
     store = state.store
+    began, retries = time.monotonic(), _retries(state)
     try:
         now = datetime.now(UTC)
         dated = await asyncio.to_thread(store.dated)
+        cooling = set(await asyncio.to_thread(store.open_boards, now)) if breaker else set()
         scan = await runner.run(
-            state.http, lines, now, dated, state.config.concurrency, progress=progress
+            state.http,
+            lines,
+            now,
+            dated,
+            state.config.concurrency,
+            progress=progress,
+            skip=cooling,
         )
         applied = await asyncio.to_thread(store.apply, scan.boards, now)
         run.checked, run.jobs, run.failed = scan.checked, len(scan.jobs), sorted(scan.failed)
+        run.incomplete, run.skipped = sorted(scan.incomplete), sorted(scan.skipped)
         run.new, run.removed, run.first_scan = applied.new, applied.removed, applied.first_scan
         run.status = "done"
+        for result in scan.boards:
+            if not result.ok and not result.skipped:
+                log.warning("board=%s could not be read", result.line)
+            elif result.incomplete:
+                log.warning("board=%s postings_unchecked=%d", result.line, result.incomplete)
     except Exception as error:
         log.exception("run %s failed", run.id)
         run.status, run.error = "failed", str(error)
     run.finished_at = datetime.now(UTC)
+    log.info(
+        "run=%s status=%s boards=%d read=%d failed=%d incomplete=%d skipped=%d jobs=%d new=%d "
+        "removed=%d retries=%d duration=%.1fs",
+        run.id,
+        run.status,
+        run.total,
+        run.total - len(run.failed) - len(run.skipped) - len(run.incomplete),
+        len(run.failed),
+        len(run.incomplete),
+        len(run.skipped),
+        run.jobs,
+        run.new,
+        run.removed,
+        _retries(state) - retries,
+        time.monotonic() - began,
+    )
     try:
         await asyncio.to_thread(store.save_run, run)
     except Exception:
         log.exception("could not save run %s", run.id)
+    state.last = run
     state.current = None
 
 
-def _begin(state: State, lines: list[str] | None = None) -> RunStatus:
-    """Start a scan, or return the one already running. Only one scan runs at a time."""
+def _begin(state: State, lines: list[str] | None = None, force: bool = False) -> RunStatus:
+    """Start a scan, or return the one already running. Only one scan runs at a time.
+
+    Boards cooling down after repeated failures are skipped, unless the caller asks for `force`
+    or names the boards itself."""
     if state.current is not None:
         return state.current
     run = RunStatus(id=uuid.uuid4().hex, status="running", started_at=datetime.now(UTC))
     state.runs[run.id] = run
     state.current = run
     scanned = lines if lines is not None else state.store.boards()
-    state.task = asyncio.create_task(_execute(state, run, scanned))
+    breaker = not force and lines is None
+    state.task = asyncio.create_task(_execute(state, run, scanned, breaker))
     return run
 
 
@@ -80,13 +133,21 @@ def create_app(
     client: httpx.AsyncClient | None = None,
     boards: list[str] | None = None,
     config: Config | None = None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> FastAPI:
-    """`client` and `boards` let tests stand in for the internet and the first-run board list."""
+    """`client`, `boards` and `sleep` let tests stand in for the internet, the first-run board list
+    and the waits between retries."""
+    _set_up_logging()
     config = config or from_env()
     config.db.parent.mkdir(parents=True, exist_ok=True)
     store = Store(config.db)
     store.seed_boards(boards if boards is not None else default_boards())
-    http = Http(client or new_client())
+    http = Http(
+        client or new_client(),
+        retry=Retry(attempts=config.retries),
+        host_rps=config.host_rps,
+        sleep=sleep,
+    )
     state = State(http, store, config)
 
     async def scan_once() -> None:
@@ -139,7 +200,15 @@ def create_app(
 
     @app.post("/v1/runs", status_code=202)
     async def start_run(request: Annotated[RunRequest | None, Body()] = None) -> RunStatus:
-        return _begin(state, request.boards if request else None)
+        return _begin(state, request.boards if request else None, bool(request and request.force))
+
+    @app.get("/v1/stats")
+    def stats() -> Stats:
+        return Stats(
+            uptime_seconds=round(time.monotonic() - state.started, 1),
+            hosts=http.snapshot(),
+            last_run=state.last,
+        )
 
     @app.get("/v1/runs/{run_id}")
     def get_run(run_id: str) -> RunStatus:

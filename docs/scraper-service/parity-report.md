@@ -39,6 +39,13 @@ The Tinder feed answered 200 on three direct requests afterwards, so it was tran
 Across the two runs each scanner lost one board to a one-off failure, both times on a large Lever feed (over 1 MB) while the two scanners ran at once.
 That is the evidence for retries in Phase 5.
 
+## What the end-to-end runs showed about the built-in scanner
+
+The Swift scanner has no retries, and when one request for a single posting fails it drops that posting while still counting the board as read.
+In an end-to-end run after Phase 5, the built-in scanner lost two real postings this way (an Affirm internship and an Anduril co-op) on boards it reported as read.
+The service found both, because it retries and does not treat a failed check as a closed posting.
+The e2e script now fails if the built-in scanner finds a posting the service does not, and only notes the other direction.
+
 ## Other runs
 
 - The service alone scanned the same boards in 27 seconds: 174 boards, 23,596 entries checked, 74 postings, 0 failures.

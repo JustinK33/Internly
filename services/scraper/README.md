@@ -32,6 +32,10 @@ The service scans by itself every 15 minutes, and once at startup if the last go
 `POST /v1/runs` starts a scan now.
 `PUT /v1/sources` with `{"boards": [...]}` replaces the board list.
 `GET /v1/jobs?since=<time>&includeRemoved=true` returns what changed, including postings that were removed.
+`GET /v1/stats` shows requests, retries, throttles and timeouts per host since the service started, and the last run.
+`GET /v1/sources` shows each board's failures, whether it is cooling down, and how many postings could not be checked.
+`POST /v1/runs` takes `{"force": true}` to also scan boards that are cooling down.
+Each run writes one summary line to the log, such as `run=... boards=174 read=174 failed=0 incomplete=0 skipped=0 jobs=74 retries=0 duration=47.5s`.
 
 Settings are environment variables.
 
@@ -40,6 +44,8 @@ Settings are environment variables.
 | `SCRAPER_DB` | `~/Library/Application Support/Internly/scraper.db` | Database file. |
 | `SCRAPER_INTERVAL` | `900` | Seconds between scans. `0` turns the scheduler off. |
 | `SCRAPER_CONCURRENCY` | `6` | Boards read at once. |
+| `SCRAPER_RETRIES` | `3` | Tries per request, the first included. |
+| `SCRAPER_HOST_RPS` | `10` | Requests per second to one host. `0` for no limit. |
 
 A scan of the 174 default boards takes about 30 seconds.
 `POST /v1/runs` accepts an optional body, `{"boards": ["greenhouse:figma:Figma"]}`, to scan other boards.

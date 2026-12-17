@@ -59,7 +59,14 @@ import Foundation
       // A board that failed on one side is not a mismatch of the code.
       let board = (ours[key] ?? theirs[key])!.source
       let readBoth = scan.readOK.contains(board) && builtin.success.contains(board)
-      if readBoth { problems.append("\(onlyOurs ? "service" : "built-in") only: \(key)") }
+      guard readBoth else { continue }
+      if onlyOurs {
+        // The built-in scanner skips a posting for good when one request for it fails once, while
+        // the service retries. Extra postings in the service are fine if they are real.
+        print("  note: only the service found \(key)")
+      } else {
+        problems.append("built-in only: \(key)")  // the service must never miss one
+      }
     }
     for (key, a) in ours {
       guard let b = theirs[key] else { continue }

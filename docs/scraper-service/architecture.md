@@ -144,6 +144,23 @@ The schema version is in `PRAGMA user_version`, and a database from a newer vers
 | Application data on `Job` (stage, path, applied, and so on) | Stays in the app |
 | Logos (`Logos.swift`) | Stays in the app |
 
+## Reliability
+
+Every request goes through one place, `fetch.py`.
+
+- A request that times out, cannot connect, or gets 429 or a 5xx is tried again, up to 3 times, waiting a random time that grows (or the host's `Retry-After`, up to 30 seconds).
+  A 404 or other answer is final.
+- Requests to one host are spaced out, and a host that throttles us is slowed down.
+- A host that fails several requests in a row gets no retries until it answers again, so a dead host cannot stall a scan.
+
+The adapters tell "could not check" apart from "closed".
+A posting that cannot be confirmed is not stored as gone: the board is marked incomplete, and the store removes nothing for an incomplete board.
+This matters because removal means "the board was read and the posting was not on it", and a failed check says nothing about that.
+
+A board that keeps failing is skipped for a while (15 minutes, doubling, up to 6 hours) and tried again afterwards.
+The breaker lives in the database next to the board's health, so it survives restarts.
+The app needs no change for any of this: it already treats a board as read only when `lastOk` is newer than the run, and an incomplete or skipped board does not advance `lastOk`.
+
 ## Scaling path
 
 Scale means more sources, more concurrency and more reliability, in this order.

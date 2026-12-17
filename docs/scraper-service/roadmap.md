@@ -77,13 +77,31 @@ That script scans with the real service and the built-in scanner and compares th
 
 ## Phase 5: reliability
 
-Work:
-- Retries with exponential backoff and jitter.
-- Per-host rate limits and a global concurrency cap.
-- Circuit breaker per source, with health surfaced in `/v1/sources`.
-- Structured logs and counters.
+Status: done.
 
-Exit check: a test that simulates 429, 5xx and timeouts shows backoff, breaker open and recovery, with no data loss.
+Work:
+- Retries with exponential backoff and full jitter, honoring `Retry-After` up to 30 seconds.
+  Timeouts, connection errors, 429 and 500, 502, 503, 504 are retried.
+  Other answers, including 404, are not.
+- Requests to one host are spaced out (10 per second by default), and a host that answers 429 is slowed down for the rest of the run.
+  A host that keeps failing gets one try per request until it answers again.
+- A posting whose check could not be made (no answer, throttled, server error) is now "unknown", not "closed".
+  The board is marked incomplete: the postings that were confirmed are stored, but nothing is marked removed and the board does not count as read.
+  Before this, one failed request made a posting look removed until the next scan.
+- A circuit breaker per board.
+  After 3 failed or incomplete reads in a row the board is skipped for 15 minutes, then 30, 60 and so on up to 6 hours.
+  One good read resets it.
+  A forced run, or a run that names its boards, ignores it.
+  The board stays on the list.
+- Counters per host in `GET /v1/stats`, health per board in `GET /v1/sources`, and one summary line per run in the log.
+- The database is upgraded from version 1 to 2 when the service starts.
+
+Exit check: met.
+Tests simulate 429, 5xx and timeouts (in memory and over a real local socket) and show backoff, the breaker opening and closing, and that a posting which could not be checked is never removed.
+A live scan of all 174 boards read every board with no retries needed, and the e2e run found two real postings that the built-in scanner dropped after a one-off failure.
+
+Cost: a full scan now takes about 47 seconds instead of about 27, because Greenhouse alone gets about 250 requests and the spacing puts a 25 second floor under it.
+`SCRAPER_HOST_RPS` changes that.
 
 ## Phase 6: packaging and lifecycle
 
