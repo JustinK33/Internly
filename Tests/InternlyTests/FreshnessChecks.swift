@@ -75,6 +75,17 @@ func verifyFreshness() {
   let again2 = try? JSONDecoder().decode(Library.self, from: JSONEncoder().encode(stamped))
   precondition(again2?.lastCleanup == stamped.lastCleanup)
 
+  // Deleting an entry by hand removes it and its custom column text, and only it
+  var mine = Library()
+  let keep = opening("keep"), drop = opening("drop")
+  mine.jobs = [keep, drop]
+  mine.values[drop.id.uuidString] = ["Notes": "x"]
+  mine.values[keep.id.uuidString] = ["Notes": "y"]
+  precondition(mine.remove(UUID()) == nil && mine.jobs.count == 2)
+  precondition(mine.remove(drop.id)?.title == "drop")
+  precondition(mine.jobs.map(\.title) == ["keep"] && mine.values[drop.id.uuidString] == nil)
+  precondition(mine.values[keep.id.uuidString]?["Notes"] == "y")
+
   // Only company boards are checked before opening the apply page
   var board = opening("b"); board.source = "greenhouse:a:A"
   var listed = opening("l"); listed.source = "simplify:summer2027"

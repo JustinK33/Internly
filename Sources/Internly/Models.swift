@@ -345,6 +345,12 @@ struct Library: Codable {
   func cleanupDue(now: Date = Date()) -> Bool {
     lastCleanup.map { now.timeIntervalSince($0) >= 86400 } ?? true
   }
+  // Deletes one entry by hand, with the text typed into its custom columns.
+  mutating func remove(_ id: UUID) -> Job? {
+    guard let i = jobs.firstIndex(where: { $0.id == id }) else { return nil }
+    values[id.uuidString] = nil
+    return jobs.remove(at: i)
+  }
   // Adds a posting from a scan. An old one that is not already here is left out, so deleted
   // openings do not come back.
   mutating func take(_ job: Job, now: Date = Date()) -> Bool {

@@ -90,6 +90,12 @@ enum Panel: Identifiable {
     save("\(db.jobs[i].company) moved to \(stage.rawValue)")
     if stage == .applied { sweepLogos() }
   }
+  func delete(_ id: UUID) {
+    guard let job = db.remove(id) else { return }
+    if selected == id { selected = nil }
+    undoJobs = []
+    save("Deleted \(job.company) · \(job.title)")
+  }
   func addRound(_ id: UUID) {
     guard let i = db.jobs.firstIndex(where: { $0.id == id }) else { return }
     undoJobs = [db.jobs[i]]
