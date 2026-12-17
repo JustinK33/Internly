@@ -11,7 +11,10 @@ import Foundation
     await withTaskGroup(of: String?.self) { group in
       func add() {
         guard let company = remaining.next() else { return }
-        group.addTask { { if case .found = await Logos.shared.find(company) { nil } else { company } }() }
+        group.addTask {
+          if case .found = await Logos.shared.find(company) { return nil }
+          return company
+        }
       }
       for _ in 0..<6 { add() }
       for await miss in group {
