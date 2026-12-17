@@ -3,10 +3,10 @@
 Scrapes job postings from employer boards and serves them to the Internly app.
 Design and plan are in [docs/scraper-service](../../docs/scraper-service/architecture.md).
 
-Status: Phase 3.
-The service reads Greenhouse, Lever and Ashby boards, applies the eligibility rules, and serves the result.
+The service reads Greenhouse, Lever and Ashby boards and the public Simplify list, applies the eligibility rules, and serves the result.
 Results are stored in SQLite, so the service remembers when it first saw each posting and notices when one disappears.
-The app does not use the service yet.
+Only the last 7 days of postings are kept.
+The app bundles this service and runs it by default.
 
 ## Setup
 

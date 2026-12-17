@@ -1,12 +1,13 @@
 # Internly docs
 
-This directory holds design notes and plans for Internly.
-Nothing here describes shipped behavior unless it says so.
-For build and usage instructions, see the [root README](../README.md).
+This directory holds usage notes, design notes and plans for Internly.
+For build instructions, see the [root README](../README.md).
+For how the app behaves day to day, see [usage](usage.md).
 
 ## Scraper service
 
-We plan to move scraping out of the Swift app into its own service.
+Scraping moved out of the Swift app into a Python service that ships inside the app.
+The notes below are the design and the record of how it got there.
 Read these in order.
 
 1. [JobSpy analysis](jobspy-analysis.md) - how the reference project is built, and what to reuse.
@@ -15,6 +16,7 @@ Read these in order.
 4. [Roadmap](scraper-service/roadmap.md) - phased steps with exit checks.
 5. [Open questions](scraper-service/open-questions.md) - what is still undecided.
 6. [Phase 2 parity report](scraper-service/parity-report.md) - how closely the Python service matches the Swift scanner.
+7. [Packaging](scraper-service/packaging.md) - how the service is bundled, signed, started and stopped.
 
 ## Decisions so far
 

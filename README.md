@@ -1,111 +1,104 @@
 # Internly
 
 Internly is a native macOS app for finding paid internships and tracking applications in one place.
-It reads public employer boards, keeps a local application history, and can use Apple Mail to identify recruiting updates.
+It keeps your application history on your Mac and ships with its own scraper service for finding openings.
 
 ![Internly Discover design concept showing sample openings and a job detail pane](design/Discover.png)
 
 The design previews use sample data.
 See the [overview](design/Overview.png) and [application board](design/Applications.png) concepts.
 
-## Build and run
+## What it does
+
+Discover lists US internships and co-ops from about 170 public employer boards (Greenhouse, Lever and Ashby) and from the public Simplify internship list, for a rolling year of terms that includes off-season ones.
+You apply in your browser, then choose Mark applied or let a matched confirmation email move the application for you.
+Applications keeps each application's own path through stages, so one can skip the OA and another can have three interview rounds, and Analytics shows how they all flowed.
+
+The scraping lives in a Python service that sits inside the app bundle, so no Python install is needed.
+The app starts it on a random local port, talks to it with a per-launch token, and stops it when the app quits.
+If the service cannot start, the app falls back to its older built-in scanner and says why on the openings line.
+
+Only the last 7 days of postings are kept.
+Openings you never acted on are deleted once a day after that, and anything with a status or an application date is never touched.
+Company logos are found for every company that has none, whenever you add or import applications.
+See [usage](docs/usage.md) for the eligibility rules, the import format, logos, and privacy.
+
+## Tech stack
+
+- Swift 6.2 and SwiftUI, macOS 15 or later, no third-party Swift packages
+- Python 3.13 with FastAPI, uvicorn, httpx2 and pydantic, from a hash-locked `requirements.lock`
+- SQLite in WAL mode for the service's store
+- python-build-standalone 3.13, bundled and signed inside `Internly.app`
+- pytest, ruff and mypy in strict mode for the service, and standalone Swift check programs for the app
+
+## Architecture
+
+```mermaid
+flowchart LR
+    App["Internly app (Store, ServiceProcess)"] -->|"spawn, token on stdin"| Serve["serve.py"]
+    Serve --> API["app.py, FastAPI on 127.0.0.1"]
+    App -->|"POST /v1/runs, GET /v1/jobs"| API
+    API --> Sched["scheduler.py"]
+    Sched -->|"every 15 min"| Runner["runner.py, ats.py"]
+    Sched -->|"every 4 h"| Simplify["simplify.py"]
+    Runner -->|"board feeds"| ATS["Greenhouse, Lever, Ashby"]
+    Simplify -->|"listings.json, ETag"| GH["raw.githubusercontent.com"]
+    Runner -->|"apply postings"| Store["store.py, SQLite"]
+    Simplify -->|"apply postings"| Store
+    API -->|"read postings"| Store
+    App -->|"company names, domains"| Logos["Logos.swift, Clearbit and Google"]
+```
+
+On launch `ServiceProcess` starts `python -m scraper.serve`, writes a random token to its standard input, and reads back the port.
+Closing that pipe is how the service learns the app is gone, so a force quit leaves nothing behind.
+The scheduler reads each source and hands the postings to `store.py`, which records when each was first seen and drops what is too old or no longer listed.
+The app then asks for a run, fetches `/v1/jobs`, and merges the postings into `state.json`.
+
+## What building this taught me
+
+I switched the store to WAL mode before checking its schema version, so opening a database from a newer version rewrote its header before the code refused it.
+A subprocess test that compared the file's bytes before and after caught it.
+The version check now runs first.
+
+A board that failed halfway looked the same as a board that was empty, so postings vanished after a one-off network error.
+I made the posting check return live, closed or unknown, and a board with unchecked postings now removes nothing and counts as incomplete.
+A live comparison showed the built-in scanner had dropped two real postings this way.
+
+My first plan for deleting week-old openings was an app-side cleanup, but the feeds keep listing old postings, so the next scan would have added them back.
+The week rule moved into the store's upsert: an old posting is never stored, and one that ages out is removed and stays removed.
+The app applies the same gate when it merges postings.
+
+## Documentation
+
+- [docs/usage.md](docs/usage.md): eligibility rules, the Simplify list, import format, logos, privacy.
+- [docs/scraper-service/architecture.md](docs/scraper-service/architecture.md): the service design, job schema, and reliability rules.
+- [docs/scraper-service/packaging.md](docs/scraper-service/packaging.md): how Python is bundled, signed, started and stopped.
+- [docs/scraper-service/roadmap.md](docs/scraper-service/roadmap.md): the phases, what is done, and what comes next.
+- [docs/scraper-service/language-decision.md](docs/scraper-service/language-decision.md) and [open-questions.md](docs/scraper-service/open-questions.md): why Python, and what is undecided.
+- [docs/scraper-service/parity-report.md](docs/scraper-service/parity-report.md): how closely the service matched the Swift scanner.
+- [services/scraper](services/scraper/README.md): running and testing the service on its own.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+## Quick start
 
 Use macOS 15 or later with Swift 6.2 and Apple's command line developer tools.
-From the repository root, run the following commands.
+The first build downloads the pinned Python once and caches it in `build/cache`.
 
 ```bash
 ./build.sh
 open build/Internly.app
 ```
 
-The build script compiles the release executable, generates the icon, and signs the app locally.
-The bundle is intended for local use and has not been notarized for distribution.
-No API key or hosted backend is required.
-
-## Find openings
-
-Open Discover to filter by role, location, work arrangement, pay, session, and freshness.
-Apply opens the employer's application in your browser.
-After you submit, choose Mark applied or wait for a matched confirmation email.
-Matched applications disappear from Discover and remain in Applications.
-
-The current eligibility rules target US undergraduate internships and co-ops for a May 2028 graduate, starting with 2027 sessions.
-A published pay range qualifies if its upper end reaches $17 per hour.
-Explicitly paid roles with undisclosed amounts can also appear.
-The scanner uses text matching, so check the employer's posting for eligibility, compensation, and deadlines.
-
-Settings accepts one employer board per line in the following format.
-
-```text
-greenhouse:figma:Figma
-ashby:notion:Notion
-lever:zoox:Zoox
-```
-
-Checks run about every 15 minutes while the app is running and your Mac is awake.
-Availability depends on each employer's public feed.
-When the opening date is unknown, the app labels the first discovery date separately.
-
-## Scraper service
-
-Internly ships with a scraper service inside the app and uses it by default.
-Settings has a "Scraper service" switch to turn it off.
-The service remembers when each opening first appeared.
-It lives only while Internly runs.
-If it cannot start, the app falls back to its own scanner and says why on the openings line.
-Openings also come from the public Simplify internship list, read every 4 hours, for the coming year of terms including off-season ones.
-Only the last week of postings is kept, and openings you never applied to are deleted after a week.
-See [packaging](docs/scraper-service/packaging.md) for how it is built and started, and [services/scraper](services/scraper/README.md) for the service itself.
-
-## Track applications
-
-Import a CSV or the first worksheet of an XLSX file from Applications.
-Use Company and Role/Team as headers, with optional Application Link, Date Opened, Date Applied, Status, First response, Session, Location, and Pay columns.
-Use full dates such as `2026-10-06` to avoid guessing the year.
-
-Move cards between stages or edit a row in Table view.
-Each application keeps its path, such as Applied, OA, Interview, Interview 2, Final round, Offer.
-Paths differ per application, so one can skip the OA and another can have three interview rounds.
-Use Edit path in a card or status menu to add, reorder, date or remove steps, or Add interview round for the next round.
-A status written as `Applied → OA → Interview → Rejected` in an imported sheet becomes a path.
-Analytics shows how all your applications flowed through their paths.
-The rejected list keeps the stage reached before rejection, so an interview still counts even if the application ends in rejection.
-The activity heatmap uses submission dates.
-Click a green square to see that day's applications.
-Average response time uses calendar days between submission and the first known substantive reply.
-
-## Privacy and optional mail sync
-
-The app stores application records in `~/Library/Application Support/Internly/state.json`.
-All copies of Internly running under the same macOS account share that file.
-Keep it, any backups, and your spreadsheet exports private.
-
-To enable mail updates, configure Gmail in Apple Mail and enter its Mail account name in Settings.
-Grant macOS Automation permission when prompted.
-The app reads subjects, message IDs, and received dates through Apple Mail and processes them locally.
-Review uncertain matches using the bell icon.
-Employer feeds, posting checks, and company logo downloads require network access.
-
-## Company logos
-
-Whenever you add, import or mark an application applied, and after a scan, Internly looks for the logo of every company that has none.
-Company names go to Clearbit, and their domains go to Google and to the company's own website, which is read once for its icon.
-Each company is tried once and remembered in `state.json`. Settings has "Retry not found" for the ones that failed.
-Icons are cached in the `logos` folder next to `state.json`.
-To fix a wrong or missing one, add `{"Company name": "domain.com"}` to `domains.json` beside that folder and delete the cached PNG.
-To fetch logos from the command line, run the following command.
-
-```bash
-./Scripts/logos.sh
-```
-
-## Test
-
-Run the offline checks from the repository root.
+The app is signed ad hoc for local use and has not been notarized.
+`INTERNLY_SKIP_SERVICE=1 ./build.sh` skips the service for a quick Swift-only build, and `INTERNLY_BUILD_DIR` builds somewhere other than `build/`.
 
 ```bash
 ./Scripts/test.sh
+cd services/scraper && python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]" && .venv/bin/pytest
+./Scripts/app-e2e.sh
 ```
 
-The checks cover eligibility, duplicate listings, application visibility, activity dates, rejection history, and first-response timing.
-They use synthetic records and do not require a mailbox or a live tracker.
+The last command builds into a scratch folder and runs the real app on scratch data, so it never touches your own Internly.
