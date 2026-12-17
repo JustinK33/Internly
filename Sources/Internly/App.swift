@@ -58,9 +58,10 @@ struct Logo: View {
       image?.isDark == true ? Color.white : Color.white.opacity(0.08)
     ).clipShape(
       RoundedRectangle(cornerRadius: size / 5)
-    ).task(id: company) {
-      image = nil
-      if let file = await Logos.shared.fetch(company) { image = NSImage(contentsOf: file) }
+    ).task(id: "\(company)\(LogoBoard.shared.version)") {
+      // Only what the sweep has already saved: scrolling never goes to the network.
+      let file = Logos.file(company)
+      image = FileManager.default.fileExists(atPath: file.path) ? NSImage(contentsOf: file) : nil
     }
   }
 }
@@ -192,8 +193,10 @@ extension Store {
   func start() {
     guard !started else { return }
     started = true
+    sweepLogos()  // catches up companies that were added before logos were tracked
     Task {
       while !Task.isCancelled {
+        cleanUp()
         if Date().timeIntervalSince(db.lastScan ?? .distantPast) >= 900 { await scan() }
         if UserDefaults.standard.bool(forKey: "mail")
           && Date().timeIntervalSince(db.synced ?? .distantPast) >= 600

@@ -28,7 +28,7 @@ struct Discover: View {
     let all = store.db.openings
     let jobs = all.filter { j in
       store.filter(j) && (role.isEmpty || Rules.category(j.title) == role)
-        && (session.isEmpty || session == j.session) && (work.isEmpty || work == j.mode)
+        && (session.isEmpty || session == j.session) && j.offers(work)
         && (city.isEmpty || city == j.location)
         && (pay.isEmpty || (pay == "Undisclosed") == j.pay.contains("undisclosed"))
         && (fresh.isEmpty
@@ -61,7 +61,7 @@ struct Discover: View {
             FilterMenu(name: "Role", options: Rules.categories.map(\.0), value: $role)
             FilterMenu(name: "Session", options: Set(all.map(\.session)).sorted(), value: $session)
             FilterMenu(
-              name: "Work type", options: ["Remote", "Hybrid", "Onsite", "Unspecified"],
+              name: "Work type", options: ["Remote", "Hybrid", "Onsite"],
               value: $work)
             FilterMenu(name: "Location", options: Set(all.map(\.location)).sorted(), value: $city)
             FilterMenu(name: "Pay", options: ["Disclosed", "Undisclosed"], value: $pay)
@@ -109,7 +109,7 @@ struct Discover: View {
                       } label: {
                         VStack(alignment: .leading, spacing: 5) {
                           Text(j.title).font(.headline)
-                          Text(j.location + " · " + j.mode)
+                          Text(j.location + " · " + j.modeLabel)
                           Text(j.session + " · " + j.pay)
                           HStack {
                             Text(j.dateLabel)
@@ -217,7 +217,7 @@ struct JobDetails: View {
           Text("Location").foregroundStyle(.secondary)
           Text(job.location)
           Text("Work type").foregroundStyle(.secondary)
-          Text(job.mode)
+          Text(job.modeLabel)
         }
         GridRow {
           Text("Session").foregroundStyle(.secondary)
@@ -238,7 +238,6 @@ struct JobDetails: View {
           "The listing was already open on this date according to the Simplify archive. Its exact opening date is unknown."
         ).font(.callout).foregroundStyle(.secondary)
       }
-      if let url = job.posting.web { Link("Employer posting ↗", destination: url) }
       Text("About the role").font(.title2.bold())
       Text(job.details).lineSpacing(4).textSelection(.enabled)
     }.frame(maxWidth: .infinity, alignment: .leading)

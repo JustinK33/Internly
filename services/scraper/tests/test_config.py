@@ -46,3 +46,13 @@ def test_zero_interval_turns_the_scheduler_off() -> None:
 def test_bad_values_are_refused(bad: dict[str, str]) -> None:
     with pytest.raises(ValueError):
         from_env(bad)
+
+
+def test_the_simplify_list_is_read_every_four_hours_by_default() -> None:
+    assert from_env({}).simplify_interval == 4 * 3600
+    assert from_env({"SCRAPER_SIMPLIFY_INTERVAL": "0"}).simplify_interval == 0
+    assert from_env({"SCRAPER_SIMPLIFY_INTERVAL": "600"}).simplify_interval == 600
+    with pytest.raises(ValueError):
+        from_env({"SCRAPER_SIMPLIFY_INTERVAL": "-1"})
+    with pytest.raises(ValueError):
+        from_env({"SCRAPER_SIMPLIFY_INTERVAL": "often"})

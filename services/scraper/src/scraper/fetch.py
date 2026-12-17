@@ -143,7 +143,9 @@ class Http:
         ceiling = min(self.retry.cap, self.retry.base * 2**failed_attempts)
         return self._rand() * ceiling
 
-    async def _get(self, url: str, timeout: float) -> httpx.Response:
+    async def _get(
+        self, url: str, timeout: float, headers: dict[str, str] | None = None
+    ) -> httpx.Response:
         """The final response. Raises FeedError if there was none, after the tries are used up."""
         host = self._host(url)
         attempts = self.retry.attempts if host.streak < STREAK_LIMIT else 1
@@ -155,7 +157,7 @@ class Http:
             response = None
             try:
                 async with self._gate(url):
-                    response = await self.client.get(url, timeout=timeout)
+                    response = await self.client.get(url, timeout=timeout, headers=headers)
             except httpx.HTTPError as error:
                 reason = str(error) or type(error).__name__
                 if isinstance(error, httpx.TimeoutException):
@@ -189,6 +191,20 @@ class Http:
                 transient=response.status_code in RETRY_STATUS,
             )
         return response.content
+
+    async def fetch_if_changed(
+        self, url: str, etag: str | None, timeout: float = FEED_TIMEOUT
+    ) -> tuple[bytes | None, str | None]:
+        """The body and its ETag, or (None, etag) when the server says nothing changed."""
+        response = await self._get(url, timeout, {"if-none-match": etag} if etag else None)
+        if response.status_code == 304 and etag:
+            return None, etag
+        if not response.is_success or not response.content:
+            raise FeedError(
+                f"{url}: status {response.status_code}",
+                transient=response.status_code in RETRY_STATUS,
+            )
+        return response.content, response.headers.get("etag")
 
     async def page(self, url: str) -> Page | None:
         """Any final response, for checking that a posting is live. None if nothing answered.

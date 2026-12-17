@@ -7,6 +7,7 @@ struct Applications: View {
   @State var session = ""
   @State var newColumn = ""
   @State var rejected = false
+  @State var deleting: Job?
   var items: [Job] {
     store.db.jobs.filter {
       $0.stage != nil && ($0.stage == .rejected) == rejected && store.filter($0)
@@ -108,6 +109,8 @@ struct Applications: View {
                           Divider()
                           Button("Add interview round") { store.addRound(j.id) }
                         }
+                        Divider()
+                        Button("Delete…", role: .destructive) { deleting = j }
                       }
                   }
                 }.padding(8)
@@ -158,6 +161,7 @@ struct Applications: View {
                     ).frame(width: 145)
                   }
                 }.textFieldStyle(.plain).padding(.vertical, 9)
+                  .contextMenu { Button("Delete…", role: .destructive) { deleting = j } }
                 Divider()
               }
             } header: {
@@ -179,6 +183,14 @@ struct Applications: View {
           }
         }
       }
+    }.confirmationDialog(
+      "Delete this entry?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+      presenting: deleting
+    ) { job in
+      Button("Delete", role: .destructive) { store.delete(job.id) }
+      Button("Cancel", role: .cancel) {}
+    } message: { job in
+      Text("\(job.company) · \(job.title) will be removed. This can't be undone.")
     }
   }
   func drop(_ ids: [String], _ stage: Stage) -> Bool {

@@ -35,7 +35,7 @@ class Service:
         self.db = db
         self.token = token
         command = code or launch_command()
-        env = {"SCRAPER_DB": str(db), "SCRAPER_INTERVAL": "0"}
+        env = {"SCRAPER_DB": str(db), "SCRAPER_INTERVAL": "0", "SCRAPER_SIMPLIFY_INTERVAL": "0"}
         self.process = subprocess.Popen(
             [sys.executable, "-B", "-I", "-X", "utf8", *command],
             stdin=subprocess.PIPE,

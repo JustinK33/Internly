@@ -233,6 +233,18 @@ struct Job: Codable, Identifiable, Hashable {
     return archivedOpening == true ? "Open by" : "Opened"
   }
   var dateLabel: String { dateCaption + " " + (opened ?? seen).short }
+  // Only the last week is kept. An opening counts from the day it was posted, or first seen.
+  static let freshFor: TimeInterval = 7 * 86400
+  // Postings from the Simplify list link to any employer site, so the page check that works for
+  // Greenhouse, Lever and Ashby cannot pass for them. The list's own `active` flag is their check.
+  // Many postings do not say how the work is done. Then it could be any of the three.
+  var modeKnown: Bool { ["Remote", "Hybrid", "Onsite"].contains(mode) }
+  var modeLabel: String { modeKnown ? mode : "Onsite, Hybrid, Remote" }
+  func offers(_ work: String) -> Bool { work.isEmpty || !modeKnown || mode == work }
+  var isFromList: Bool { source.hasPrefix("simplify:") }
+  var needsCheck: Bool { !source.isEmpty && !isFromList }
+  var postedAt: Date { opened ?? seen }
+  func isFresh(_ now: Date = Date()) -> Bool { now.timeIntervalSince(postedAt) <= Self.freshFor }
   var available: Bool {
     stage == nil && !hidden && checked.map { Date().timeIntervalSince($0) < 86400 } == true
   }
@@ -287,7 +299,17 @@ extension Job {
 struct MailEvent: Codable, Identifiable {
   var id: String, subject: String, date: Date, stage: Stage
 }
+// One record per company name, so the app knows which logos it still has to find.
+struct Company: Codable, Equatable {
+  enum Status: String, Codable { case pending, found, notFound }
+  var name: String
+  var logo = Status.pending
+  var tried: Date?
+}
+
 struct Library: Codable {
+  var companies = [String: Company]()  // keyed by the company name's key
+  var lastCleanup: Date?
   var jobs = [Job]()
   var review = [MailEvent]()
   var processed = Set<String>()
@@ -303,6 +325,46 @@ struct Library: Codable {
   }
   var customColumns = [String]()
   var values = [String: [String: String]]()
+
+  // Make sure every company on the board has a record. One whose logo is already saved is found.
+  mutating func syncCompanies(
+    hasFile: (String) -> Bool = { FileManager.default.fileExists(atPath: Logos.file($0).path) }
+  ) {
+    for job in jobs {
+      let name = job.company.clean
+      if !name.key.isEmpty, companies[name.key] == nil { companies[name.key] = Company(name: name) }
+    }
+    for (key, company) in companies where company.logo != .found && hasFile(company.name) {
+      companies[key]?.logo = .found
+    }
+  }
+  // An opening nobody acted on, from before the last week, is deleted. Anything with a status, a
+  // path or an application date is the user's and is never touched.
+  mutating func removeStale(now: Date = Date()) -> Int {
+    let before = jobs.count
+    jobs.removeAll { $0.stage == nil && $0.applied == nil && $0.path == nil && !$0.isFresh(now) }
+    lastCleanup = now
+    return before - jobs.count
+  }
+  func cleanupDue(now: Date = Date()) -> Bool {
+    lastCleanup.map { now.timeIntervalSince($0) >= 86400 } ?? true
+  }
+  // Deletes one entry by hand, with the text typed into its custom columns.
+  mutating func remove(_ id: UUID) -> Job? {
+    guard let i = jobs.firstIndex(where: { $0.id == id }) else { return nil }
+    values[id.uuidString] = nil
+    return jobs.remove(at: i)
+  }
+  // Adds a posting from a scan. An old one that is not already here is left out, so deleted
+  // openings do not come back.
+  mutating func take(_ job: Job, now: Date = Date()) -> Bool {
+    guard job.isFresh(now) || jobs.contains(where: { $0.same(job) }) else { return false }
+    return merge(job)
+  }
+  // Never tried: failed ones wait for the Retry button.
+  var pendingLogos: [String] {
+    companies.values.filter { $0.logo == .pending }.map(\.name).sorted()
+  }
   mutating func merge(_ j: Job) -> Bool {
     if let i = jobs.firstIndex(where: { $0.same(j) }) {
       let old = jobs[i]
@@ -337,6 +399,25 @@ struct Library: Codable {
     }
     jobs.append(j)
     return true
+  }
+}
+
+// Old files lack newer fields, and one missing field must never stop the whole file loading.
+extension Library {
+  init(from decoder: Decoder) throws {
+    self.init()
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    companies = try c.decodeIfPresent([String: Company].self, forKey: .companies) ?? companies
+    lastCleanup = try c.decodeIfPresent(Date.self, forKey: .lastCleanup)
+    jobs = try c.decodeIfPresent([Job].self, forKey: .jobs) ?? jobs
+    review = try c.decodeIfPresent([MailEvent].self, forKey: .review) ?? review
+    processed = try c.decodeIfPresent(Set<String>.self, forKey: .processed) ?? processed
+    synced = try c.decodeIfPresent(Date.self, forKey: .synced)
+    lastScan = try c.decodeIfPresent(Date.self, forKey: .lastScan)
+    boards = try c.decodeIfPresent(String.self, forKey: .boards) ?? boards
+    lastReport = try c.decodeIfPresent(String.self, forKey: .lastReport) ?? lastReport
+    customColumns = try c.decodeIfPresent([String].self, forKey: .customColumns) ?? customColumns
+    values = try c.decodeIfPresent([String: [String: String]].self, forKey: .values) ?? values
   }
 }
 

@@ -96,6 +96,8 @@ class Source(BaseModel):
     incomplete: int = 0  # postings the last read could not check
     # When the board is tried again after repeated failures. In the past means it is being tried.
     skipped_until: Timestamp | None = Field(default=None, alias="skippedUntil")
+    # Part of the service, not on the editable list: the app reads it but never sends it back.
+    built_in: bool = Field(default=False, alias="builtIn")
 
 
 class Stats(BaseModel):

@@ -34,11 +34,12 @@ extension Store {
       let visible = db.openings
       let matched = visible.filter { result.readOK.contains($0.source) }.count
       db.lastReport =
-        "\(result.run.checked) postings checked across \(result.readOK.count) boards. \(matched) unique matches."
+        "\(result.run.checked) postings checked across \(result.boardsRead) boards. \(matched) unique matches."
       if !result.run.failed.isEmpty {
         db.lastReport += " Unavailable: " + result.run.failed.sorted().joined(separator: ", ")
       }
       save()
+      sweepLogos()
       if !initial && !result.run.firstScan { await notify(fresh, visible: visible) }
       return true
     } catch ServiceError.unreachable {

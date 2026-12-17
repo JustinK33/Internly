@@ -120,6 +120,12 @@ Work:
   The golden corpus stays as the frozen definition of the rules.
 - Do this after the bundled service has been used for a while.
 
+## Phase 6c: the Simplify list
+
+Status: done.
+
+See [architecture](architecture.md#the-simplify-list-and-the-one-week-rule) for what is kept and how the week works.
+
 ## Phase 7 (optional): consumer board tier
 
 Work:

@@ -27,6 +27,7 @@ from scraper.models import (
     SourcesRequest,
     Stats,
 )
+from scraper.simplify import Feed
 from scraper.store import Store
 
 log = logging.getLogger(__name__)
@@ -161,6 +162,24 @@ def create_app(
         if state.task is not None:
             await asyncio.shield(state.task)  # a cancelled scheduler must not cancel the scan
 
+    feed = Feed()
+
+    async def read_simplify() -> None:
+        now = datetime.now(UTC)
+        result = await feed.read(http, now)
+        applied = await asyncio.to_thread(store.apply, [result], now)
+        purged = await asyncio.to_thread(store.purge, now)
+        if result.ok:
+            log.info(
+                "simplify listings=%d new=%d removed=%d purged=%d",
+                result.checked,
+                applied.new,
+                applied.removed,
+                purged,
+            )
+        else:
+            log.warning("simplify list could not be read")
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         timer = None
@@ -168,8 +187,17 @@ def create_app(
             timer = asyncio.create_task(
                 scheduler.loop(scan_once, store.last_success, config.interval)
             )
+        simplify = None
+        if config.simplify_interval > 0:
+            simplify = asyncio.create_task(
+                scheduler.loop(
+                    read_simplify,
+                    lambda: None,  # read at every start: the filters may have changed
+                    config.simplify_interval,
+                )
+            )
         yield
-        for task in (timer, state.task):
+        for task in (timer, simplify, state.task):
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):

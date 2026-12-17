@@ -56,6 +56,14 @@ sys.exit(0 if 'postings checked' in r and 'built-in' not in r else 1)" 2>/dev/nu
 wait_for 180 "no scan report from the service" report_done
 ok "scan done: $(python3 -c "import json;print(json.load(open('$data/state.json'))['lastReport'][:90])")"
 
+# The service reads the Simplify list when it starts, long before the 47 second board scan ends,
+# so its postings come with that first scan.
+python3 -c "
+import json,sys
+d=json.load(open('$data/state.json'))
+sys.exit(0 if any(j.get('source')=='simplify:summer2027' for j in d['jobs']) else 1)" || fail "no Simplify listings in the app after the first scan"
+ok "Simplify listings reached the app"
+
 echo "== the service is restarted when it dies"
 kill "$svc"
 restarted() { n="$(child "$appPid")"; [ -n "$n" ] && [ "$n" != "$svc" ]; }

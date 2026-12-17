@@ -16,8 +16,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from scraper import dates
 from scraper.ats import BoardResult
 from scraper.models import Item, Posting, RunStatus, Source
+from scraper.simplify import LINE as SIMPLIFY
 from scraper.text import canonical
 
 SCHEMA_VERSION = 2
@@ -25,6 +27,7 @@ KEEP_RUNS = 50
 BREAKER_AFTER = 3  # failed reads in a row before a board is skipped
 COOL_DOWN = timedelta(minutes=15)  # the first skip, doubling for each further failure
 COOL_DOWN_MAX = timedelta(hours=6)
+KEEP_REMOVED = timedelta(days=14)  # how long a removed posting stays in the database
 
 _SCHEMA = """
 CREATE TABLE boards (line TEXT PRIMARY KEY, position INTEGER NOT NULL);
@@ -130,9 +133,9 @@ class Store:
             db.executemany("INSERT INTO boards VALUES (?, ?)", [(b, i) for i, b in enumerate(keep)])
             marks = ",".join("?" * len(keep))
             cursor = db.execute(
-                "UPDATE jobs SET removed_at = ? WHERE removed_at IS NULL "
+                "UPDATE jobs SET removed_at = ? WHERE removed_at IS NULL AND board != ? "
                 f"AND board NOT IN ({marks})",
-                [_text(now), *keep],
+                [_text(now), SIMPLIFY, *keep],
             )
             return cursor.rowcount
 
@@ -144,14 +147,29 @@ class Store:
         """Store a posting. True if it was never seen before. A returning one is revived."""
         row = db.execute("SELECT data, first_seen FROM jobs WHERE key = ?", (key,)).fetchone()
         stamp = _text(now)
+        old = Posting.model_validate_json(row[0]) if row else None
+        merged = job.model_copy(
+            update={
+                "seen": old.seen if old else now,
+                "opened": (old.opened if old else None) or job.opened,
+            }
+        )
+        # Only the last week is kept, whichever source it came from. A posting with no date counts
+        # from the day it was first seen. An old one is never stored, and one that grew old is
+        # removed and stays removed, so it cannot come back on the next scan.
+        if not dates.fresh(merged.opened or merged.seen, now):
+            if row:
+                db.execute(
+                    "UPDATE jobs SET removed_at = COALESCE(removed_at, ?) WHERE key = ?",
+                    (stamp, key),
+                )
+            return False
         if row is None:
-            data = job.model_copy(update={"seen": now}).model_dump_json(by_alias=True)
             db.execute(
-                "INSERT INTO jobs VALUES (?, ?, ?, ?, ?, NULL)", (key, board, data, stamp, stamp)
+                "INSERT INTO jobs VALUES (?, ?, ?, ?, ?, NULL)",
+                (key, board, merged.model_dump_json(by_alias=True), stamp, stamp),
             )
             return True
-        old = Posting.model_validate_json(row[0])
-        merged = job.model_copy(update={"seen": old.seen, "opened": old.opened or job.opened})
         db.execute(
             "UPDATE jobs SET board = ?, data = ?, last_seen = ?, removed_at = NULL WHERE key = ?",
             (board, merged.model_dump_json(by_alias=True), stamp, key),
@@ -247,6 +265,38 @@ class Store:
         return frozenset(p.posting for p in postings if p.opened is not None)
 
     def sources(self) -> list[Source]:
+        return [*self._boards(), self._simplify()]
+
+    def _simplify(self) -> Source:
+        with self._lock:
+            count = self._db.execute(
+                "SELECT COUNT(*) FROM jobs WHERE board = ? AND removed_at IS NULL", (SIMPLIFY,)
+            ).fetchone()[0]
+            state = self._db.execute(
+                "SELECT last_ok, last_error, last_error_at, failures FROM board_state "
+                "WHERE line = ?",
+                (SIMPLIFY,),
+            ).fetchone()
+        ok, error, error_at, failures = state or (None, None, None, 0)
+        return Source(
+            line=SIMPLIFY,
+            jobs=count,
+            last_ok=_moment(ok),
+            last_error=error,
+            last_error_at=_moment(error_at),
+            failures=failures,
+            built_in=True,
+        )
+
+    def purge(self, now: datetime) -> int:
+        """Forget postings that were removed a while ago, so the database does not grow forever."""
+        with self._tx() as db:
+            return db.execute(
+                "DELETE FROM jobs WHERE removed_at IS NOT NULL AND removed_at < ?",
+                (_text(now - KEEP_REMOVED),),
+            ).rowcount
+
+    def _boards(self) -> list[Source]:
         with self._lock:
             rows = self._db.execute(
                 "SELECT b.line, "
