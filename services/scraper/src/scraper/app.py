@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import hmac
 import logging
+import socket
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -26,6 +27,7 @@ from scraper.models import (
     Sources,
     SourcesRequest,
     Stats,
+    Status,
 )
 from scraper.simplify import Feed
 from scraper.store import Store
@@ -43,8 +45,33 @@ def _set_up_logging() -> None:
         logger.addHandler(handler)
 
 
+ONLINE_HOST = "boards-api.greenhouse.io"
+OFFLINE_RETRY = 60.0  # seconds before trying again when there is no network
+
+
+async def network_up() -> bool:
+    """Can a name be looked up? Costs no traffic. It fails after a wake, before Wi-Fi is back."""
+    try:
+        await asyncio.to_thread(socket.getaddrinfo, ONLINE_HOST, 443)
+    except OSError:
+        return False
+    return True
+
+
+async def _always() -> bool:
+    return True
+
+
 class State:
-    def __init__(self, http: Http, store: Store, config: Config) -> None:
+    def __init__(
+        self,
+        http: Http,
+        store: Store,
+        config: Config,
+        online: Callable[[], Awaitable[bool]] = _always,
+    ) -> None:
+        self.online = online
+        self.offline = False
         self.http = http
         self.store = store
         self.config = config
@@ -65,6 +92,13 @@ async def _execute(state: State, run: RunStatus, lines: list[str], breaker: bool
 
     store = state.store
     began, retries = time.monotonic(), _retries(state)
+    state.offline = not await state.online()
+    if state.offline:
+        # Boards would all fail and the breaker would blame them. Change nothing.
+        log.warning("run=%s offline, nothing scanned", run.id)
+        run.status, run.finished_at = "offline", datetime.now(UTC)
+        state.last, state.current = run, None
+        return
     try:
         now = datetime.now(UTC)
         dated = await asyncio.to_thread(store.dated)
@@ -138,6 +172,7 @@ def create_app(
     config: Config | None = None,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     token: str | None = None,
+    online: Callable[[], Awaitable[bool]] | None = None,
 ) -> FastAPI:
     """`client`, `boards` and `sleep` let tests stand in for the internet, the first-run board list
     and the waits between retries.
@@ -155,12 +190,17 @@ def create_app(
         host_rps=config.host_rps,
         sleep=sleep,
     )
-    state = State(http, store, config)
+    # A test that supplies its own client has no network to look up, so it counts as online.
+    state = State(http, store, config, online or (_always if client is not None else network_up))
 
     async def scan_once() -> None:
-        _begin(state)
-        if state.task is not None:
-            await asyncio.shield(state.task)  # a cancelled scheduler must not cancel the scan
+        while True:
+            _begin(state)
+            if state.task is not None:
+                await asyncio.shield(state.task)  # a cancelled scheduler must not cancel the scan
+            if not state.offline:
+                return
+            await sleep(OFFLINE_RETRY)  # no network yet, try again soon and not in 15 minutes
 
     feed = Feed()
 
@@ -252,6 +292,20 @@ def create_app(
     @app.post("/v1/runs", status_code=202)
     async def start_run(request: Annotated[RunRequest | None, Body()] = None) -> RunStatus:
         return _begin(state, request.boards if request else None, bool(request and request.force))
+
+    @app.get("/v1/status")
+    def status() -> Status:
+        run = state.current
+        simplify = next((s for s in store.sources() if s.built_in), None)
+        return Status(
+            running=run is not None,
+            done=run.done if run else 0,
+            total=run.total if run else 0,
+            offline=state.offline,
+            last_run=state.last,
+            last_success_at=store.last_success(),
+            simplify_last_ok=simplify.last_ok if simplify else None,
+        )
 
     @app.get("/v1/stats")
     def stats() -> Stats:

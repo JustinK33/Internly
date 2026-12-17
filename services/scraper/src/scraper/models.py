@@ -66,7 +66,7 @@ class RunStatus(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     id: str
-    status: Literal["running", "done", "failed"]
+    status: Literal["running", "done", "failed", "offline"]  # offline: no run was made
     done: int = 0  # boards finished
     total: int = 0
     checked: int = 0  # feed entries looked at
@@ -80,6 +80,20 @@ class RunStatus(BaseModel):
     error: str | None = None
     started_at: Timestamp = Field(alias="startedAt")
     finished_at: Timestamp | None = Field(default=None, alias="finishedAt")
+
+
+class Status(BaseModel):
+    """What the app needs to know between scans, cheap to ask for."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    running: bool
+    done: int = 0  # boards finished in the run that is going
+    total: int = 0
+    offline: bool = False  # the last attempt found no network, nothing was scanned or changed
+    last_run: RunStatus | None = Field(default=None, alias="lastRun")
+    last_success_at: Timestamp | None = Field(default=None, alias="lastSuccessAt")
+    simplify_last_ok: Timestamp | None = Field(default=None, alias="simplifyLastOk")
 
 
 class Source(BaseModel):
