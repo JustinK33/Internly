@@ -21,19 +21,22 @@ Decide whether the board tier is built at all, and review terms per site before 
 JobSpy relies on rotating proxies once a site blocks you.
 Where would proxies come from, who pays for them, and how are credentials stored without putting secrets in the repo?
 
-## Rules port risk
+## Rules port drift
 
 Decided: the service runs the eligibility rules (option A, 2026-12-16).
-The remaining risk is that the Python port drifts from the Swift behavior.
-The rules are regex-heavy, and Swift (ICU) and Python `re` differ on some syntax and on case folding.
-Port the tests from `Tests/InternlyTests/Discovery.swift` first, and compare outputs on recorded real feeds before deleting the Swift copy.
-Do we also want a regression corpus of real postings, with expected results, kept in the repo?
+The port is done and matched Swift on live data, see the [parity report](parity-report.md).
+The golden corpus (`tests/fixtures/rules_golden.json`) is recorded from the Swift code, so it can only be regenerated while the Swift `Rules` exist.
+Once Phase 4 deletes them, the corpus becomes the frozen definition of the rules, and changes to the rules are edits to the inputs and expected outputs on the Python side.
+Open: should we add real postings from past scans to the corpus, so rule changes can be checked against what employers actually write?
 
 ## Scale targets
 
-"Scalable" needs numbers before we over-build.
-How many boards do we expect to scan (tens, hundreds, thousands), and how fresh must results be?
-These decide whether one asyncio process is enough or the worker pool in the architecture is needed early.
+Decided: hundreds of boards (2026-12-17).
+The default list has 174, and one scan takes about 27 seconds.
+One asyncio process is enough at this size, so the worker pool in the architecture stays a later option.
+Open: how fresh do results need to be?
+The current plan is a scan about every 15 minutes.
+Each scan costs 174 feed requests plus one page check per eligible posting.
 
 ## Loopback API auth
 

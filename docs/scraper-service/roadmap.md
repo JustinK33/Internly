@@ -22,20 +22,30 @@ Exit check: the service starts, answers `/v1/health`, and CI runs lint, types an
 
 ## Phase 2: ATS adapters
 
-Work:
-- Port Greenhouse, Lever and Ashby fetching from `Scanner.swift` into `Source` adapters.
-- Record real feed responses as fixtures and test the parsers against them offline.
-- Port `String.canonical` and the posting date logic.
-- Port `Rules` (category, term, salary, undergraduate, US) as a pure Python module.
-- Port the rules tests from `Tests/InternlyTests/Discovery.swift` case for case, so the Python behavior is pinned to the Swift behavior.
+Status: done.
+See the [parity report](parity-report.md).
 
-Exit check: the ported rules pass every ported test, and for the boards in `Scanner.originalBoards`, the service returns the same set of jobs as the Swift scanner (compare by canonical URL, differences explained).
+Work:
+- Port Greenhouse, Lever and Ashby fetching from `Scanner.swift`.
+  They share one module, `ats.py`, because the three platforms differ in only a few places.
+- Port `Rules`, `String.canonical` and the posting date logic as pure Python modules.
+- Pin the port to Swift with a golden corpus: Swift records its outputs for 404 inputs, and the Python tests assert the same ones.
+- Test the adapters offline against an in-memory fake of the three sites.
+- A run coordinator (6 boards at a time, 8 requests per host) and `POST /v1/runs`, `GET /v1/runs/{id}` and `GET /v1/jobs`, with results kept in memory.
+
+Exit check: met.
+On the 174 default boards both scanners found the same 74 postings with identical fields.
+The one board that failed in the Swift run is explained in the report.
+
+Not done here, on purpose: the Swift `Rules` and `Scanner` still exist and the app still uses them.
+They are removed in Phase 4.
 
 ## Phase 3: store and scheduler
 
 Work:
 - SQLite schema and migrations.
-- First-seen, last-seen and removed-at tracking. A failed fetch never marks jobs removed.
+- First-seen, last-seen and removed-at tracking.
+  A failed fetch never marks jobs removed.
 - Scheduler that repeats the scan about every 15 minutes.
 - `POST /v1/runs`, `GET /v1/runs/{id}`, `GET /v1/sources`, `PUT /v1/sources`.
 
@@ -49,7 +59,8 @@ Work:
 - The app trusts the service's output and does not re-run rules.
 - Once stable, delete the built-in fetch path and the Swift `Rules`, so one copy of the rules remains.
 
-Exit check: Discover shows the same openings with the service on and off. UI is checked in the running app, not only through tests.
+Exit check: Discover shows the same openings with the service on and off.
+UI is checked in the running app, not only through tests.
 
 ## Phase 5: reliability
 
@@ -73,7 +84,8 @@ Exit check: a clean `./build.sh` produces an app that works on a Mac without a d
 ## Phase 7 (optional): consumer board tier
 
 Work:
-- Review each site's terms before writing code. Record the outcome in open questions.
+- Review each site's terms before writing code.
+  Record the outcome in open questions.
 - Adapt JobSpy's Indeed adapter first, LinkedIn later, behind the same `Source` interface.
 - Proxy configuration, `curl_cffi` impersonation, long politeness delays.
 - Isolate the tier so blocks and breaker trips never affect the ATS tier.

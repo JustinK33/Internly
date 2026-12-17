@@ -14,6 +14,7 @@ Read these in order.
 3. [Language decision](scraper-service/language-decision.md) - why Python, and what it costs.
 4. [Roadmap](scraper-service/roadmap.md) - phased steps with exit checks.
 5. [Open questions](scraper-service/open-questions.md) - what is still undecided.
+6. [Phase 2 parity report](scraper-service/parity-report.md) - how closely the Python service matches the Swift scanner.
 
 ## Decisions so far
 
