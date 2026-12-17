@@ -110,8 +110,13 @@ class Stats(BaseModel):
 
 
 class Sources(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     version: int = 1
     sources: list[Source] = []
+    # True while the list is still the built-in default. A client that has its own list sends it
+    # then, and leaves a list that someone customized here alone.
+    is_default: bool = Field(default=False, alias="isDefault")
 
 
 class SourcesRequest(BaseModel):

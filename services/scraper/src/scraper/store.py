@@ -71,11 +71,12 @@ class Store:
     def __init__(self, path: Path | str) -> None:
         self._lock = threading.RLock()
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        self._db.execute("PRAGMA journal_mode = WAL")
+        # Look before changing anything: even switching to WAL rewrites the file header.
         version = self._db.execute("PRAGMA user_version").fetchone()[0]
         if version > SCHEMA_VERSION:
             self._db.close()
             raise StoreError(f"{path} is from a newer version ({version}), not opening it")
+        self._db.execute("PRAGMA journal_mode = WAL")
         if version == 0:
             with self._tx() as db:
                 for statement in _SCHEMA.split(";"):

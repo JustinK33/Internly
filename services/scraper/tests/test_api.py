@@ -401,3 +401,31 @@ def test_the_service_logs_at_info_level_even_when_nothing_configured_logging(
     logging.getLogger("scraper").setLevel(logging.WARNING)
     create_app(client=site().client(), boards=[BOARD], config=config(tmp_path))
     assert logging.getLogger("scraper").getEffectiveLevel() == logging.INFO
+
+
+# The built-in board list, and the token
+
+
+def test_sources_say_whether_the_list_is_still_the_default(tmp_path: Path) -> None:
+    from scraper.boards import default_boards
+
+    app = create_app(client=site().client(), config=config(tmp_path))
+    with TestClient(app) as client:
+        assert client.get("/v1/sources").json()["isDefault"] is True
+        assert put(client, [BOARD]).json()["isDefault"] is False
+        assert client.get("/v1/sources").json()["isDefault"] is False
+        assert put(client, default_boards()).json()["isDefault"] is True
+
+
+def test_with_a_token_every_request_needs_it(tmp_path: Path) -> None:
+    token = "s3cret-" + "x" * 30
+    app = create_app(client=site().client(), boards=[BOARD], config=config(tmp_path), token=token)
+    with TestClient(app) as client:
+        for path in ("/v1/health", "/v1/jobs", "/v1/sources", "/v1/stats"):
+            assert client.get(path).status_code == 401
+            assert client.get(path, headers={"authorization": "Bearer nope"}).status_code == 401
+            assert client.get(path, headers={"authorization": token}).status_code == 401
+            assert client.get(path, headers={"authorization": f"Bearer {token}"}).status_code == 200
+        assert client.post("/v1/runs").status_code == 401
+        assert client.request("OPTIONS", "/v1/jobs").status_code == 401
+        assert token not in client.get("/v1/jobs").text

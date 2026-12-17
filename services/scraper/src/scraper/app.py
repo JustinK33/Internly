@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import hmac
 import logging
 import time
 import uuid
@@ -9,7 +10,8 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 import httpx2 as httpx
-from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
 
 from scraper import __version__, runner, scheduler
 from scraper.ats import parse_board
@@ -134,9 +136,13 @@ def create_app(
     boards: list[str] | None = None,
     config: Config | None = None,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    token: str | None = None,
 ) -> FastAPI:
     """`client`, `boards` and `sleep` let tests stand in for the internet, the first-run board list
-    and the waits between retries."""
+    and the waits between retries.
+
+    With a `token`, every request must send it as `Authorization: Bearer <token>`. Without one
+    there is no check, which is how a service started by hand for development runs."""
     _set_up_logging()
     config = config or from_env()
     config.db.parent.mkdir(parents=True, exist_ok=True)
@@ -174,6 +180,20 @@ def create_app(
 
     app = FastAPI(title="Internly scraper", version=__version__, lifespan=lifespan)
 
+    if token:
+        wanted = f"Bearer {token}".encode()
+
+        @app.middleware("http")
+        async def require_token(request: Request, call_next: Callable[..., Awaitable[Response]]):  # type: ignore[no-untyped-def]
+            given = request.headers.get("authorization", "").encode()
+            if not hmac.compare_digest(given, wanted):
+                return JSONResponse(
+                    {"detail": "unauthorized"},
+                    status_code=401,
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+            return await call_next(request)
+
     @app.get("/v1/health")
     def health() -> Health:
         return Health(version=__version__)
@@ -185,9 +205,12 @@ def create_app(
     ) -> Jobs:
         return Jobs(jobs=store.jobs(since, include_removed))
 
+    def sources_now() -> Sources:
+        return Sources(sources=store.sources(), is_default=store.boards() == default_boards())
+
     @app.get("/v1/sources")
     def get_sources() -> Sources:
-        return Sources(sources=store.sources())
+        return sources_now()
 
     @app.put("/v1/sources")
     def put_sources(request: SourcesRequest) -> Sources:
@@ -196,7 +219,7 @@ def create_app(
         if invalid:
             raise HTTPException(status_code=422, detail={"invalid": invalid})
         store.set_boards(lines, datetime.now(UTC))
-        return Sources(sources=store.sources())
+        return sources_now()
 
     @app.post("/v1/runs", status_code=202)
     async def start_run(request: Annotated[RunRequest | None, Body()] = None) -> RunStatus:
