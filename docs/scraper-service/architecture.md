@@ -43,9 +43,9 @@ flowchart LR
 ## Components
 
 - API: small HTTP server bound to `127.0.0.1` on a random port.
-  The app passes a random token at launch and sends it on every request.
+  The app passes a random token on the service's standard input at launch and sends it on every request.
 - Scheduler: replaces the app's 15 minute timer.
-  Runs even when the UI is idle, but only while the sidecar is alive.
+  Runs even when the UI is idle, but only while the sidecar is alive, which is while Internly runs.
 - Source adapters: one per source, all implementing the same interface (below).
 - Eligibility rules: a pure module ported from `Rules` (category, term, salary, undergraduate, US).
   It takes posting text and returns `session`, `pay`, `mode` or a rejection.

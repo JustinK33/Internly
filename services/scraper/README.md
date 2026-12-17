@@ -18,7 +18,15 @@ python3.13 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 ```
 
-## Run
+## Inside the app
+
+`./build.sh` bundles this service into `Internly.app`, and the app starts it with `python -m scraper.serve`.
+See [packaging](../../docs/scraper-service/packaging.md).
+The app talks to it with a bearer token, so every route answers 401 without one.
+`GET /v1/sources` also returns `isDefault`, true while the list is still the one in `boards.txt`.
+`INTERNLY_DATA`, `INTERNLY_BUILD_DIR`, `INTERNLY_SKIP_SERVICE` and `SIGN_IDENTITY` are described there.
+
+## Run by hand
 
 ```bash
 .venv/bin/uvicorn scraper.app:create_app --factory --host 127.0.0.1 --port 8765

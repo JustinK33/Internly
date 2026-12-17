@@ -5,10 +5,9 @@ Move an item to a decision record when it is settled.
 
 ## Packaging the Python sidecar
 
-How do we ship an interpreter inside `Internly.app`?
-Candidates are a uv-managed runtime, PyInstaller and Nuitka.
-We need numbers for bundle size, cold start and memory, and a working signing and notarization story.
-This needs a spike before Phase 6, and ideally earlier, because it is the main risk of choosing Python.
+Settled on 2026-12-17: a standalone CPython plus locked packages inside the app, ad hoc signed, for this Mac only.
+Numbers and the design are in [packaging.md](packaging.md).
+Open for later: Developer ID signing and notarization if the app is ever shared, and an Intel build.
 
 ## Consumer job boards
 
