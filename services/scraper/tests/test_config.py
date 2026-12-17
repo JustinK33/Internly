@@ -9,6 +9,7 @@ def test_defaults() -> None:
     config = from_env({})
     assert config.interval == DEFAULT_INTERVAL == 900
     assert config.concurrency == 6
+    assert config.retries == 3 and config.host_rps == 10
     assert config.db == Path.home() / "Library/Application Support/Internly/scraper.db"
 
 
@@ -17,6 +18,12 @@ def test_settings_come_from_the_environment() -> None:
         {"SCRAPER_DB": "~/x/s.db", "SCRAPER_INTERVAL": "60", "SCRAPER_CONCURRENCY": "3"}
     )
     assert (config.db, config.interval, config.concurrency) == (Path.home() / "x/s.db", 60, 3)
+
+
+def test_retries_and_request_rate_come_from_the_environment() -> None:
+    config = from_env({"SCRAPER_RETRIES": "5", "SCRAPER_HOST_RPS": "2.5"})
+    assert (config.retries, config.host_rps) == (5, 2.5)
+    assert from_env({"SCRAPER_HOST_RPS": "0"}).host_rps == 0  # 0 means no spacing
 
 
 def test_zero_interval_turns_the_scheduler_off() -> None:
@@ -30,6 +37,10 @@ def test_zero_interval_turns_the_scheduler_off() -> None:
         {"SCRAPER_INTERVAL": "-5"},
         {"SCRAPER_CONCURRENCY": "0"},
         {"SCRAPER_CONCURRENCY": "many"},
+        {"SCRAPER_RETRIES": "0"},
+        {"SCRAPER_RETRIES": "lots"},
+        {"SCRAPER_HOST_RPS": "-1"},
+        {"SCRAPER_HOST_RPS": "fast"},
     ],
 )
 def test_bad_values_are_refused(bad: dict[str, str]) -> None:

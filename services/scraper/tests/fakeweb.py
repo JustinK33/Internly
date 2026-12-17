@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx2 as httpx
 
-from scraper.fetch import Http
+from scraper.fetch import Http, Retry
 
 LIVE_PAGE = b"<html>" + b"open for applications " * 40 + b"</html>"
 
@@ -21,12 +21,21 @@ class FakeWeb:
         self.delay = delay  # seconds each request takes, so overlapping requests can be counted
         self.inflight = 0
         self.max_inflight = 0
+        self.waits: list[float] = []  # how long retries would have waited
 
     def json(self, url: str, body: Any) -> None:  # noqa: ANN401
         self.routes[url] = lambda: httpx.Response(200, content=json.dumps(body).encode())
 
     def page(self, url: str, body: bytes = LIVE_PAGE, status: int = 200) -> None:
         self.routes[url] = lambda: httpx.Response(status, content=body)
+
+    def down(self, url: str) -> None:
+        """The connection fails every time, as when the host is unreachable."""
+
+        def refuse() -> httpx.Response:
+            raise httpx.ConnectError("connection refused")
+
+        self.routes[url] = refuse
 
     def redirect(self, url: str, to: str) -> None:
         self.routes[url] = lambda: httpx.Response(302, headers={"location": to})
@@ -48,4 +57,7 @@ class FakeWeb:
         return httpx.AsyncClient(transport=httpx.MockTransport(handle), follow_redirects=True)
 
     def http(self) -> Http:
-        return Http(self.client())
+        async def no_wait(seconds: float) -> None:  # retries must not slow the tests down
+            self.waits.append(seconds)
+
+        return Http(self.client(), retry=Retry(attempts=2), host_rps=0, sleep=no_wait)
