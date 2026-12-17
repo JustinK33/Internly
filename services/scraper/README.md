@@ -40,6 +40,8 @@ The service scans by itself every 15 minutes, and once at startup if the last go
 `POST /v1/runs` starts a scan now.
 `PUT /v1/sources` with `{"boards": [...]}` replaces the board list.
 `GET /v1/jobs?since=<time>&includeRemoved=true` returns what changed, including postings that were removed.
+The Simplify list is read every 4 hours, and `SCRAPER_SIMPLIFY_INTERVAL` (seconds, 0 for off) changes that.
+It shows up in `GET /v1/sources` as a built-in source (`builtIn: true`) that cannot be put on the board list.
 `GET /v1/stats` shows requests, retries, throttles and timeouts per host since the service started, and the last run.
 `GET /v1/sources` shows each board's failures, whether it is cooling down, and how many postings could not be checked.
 `POST /v1/runs` takes `{"force": true}` to also scan boards that are cooling down.

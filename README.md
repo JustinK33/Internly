@@ -53,6 +53,8 @@ Settings has a "Scraper service" switch to turn it off.
 The service remembers when each opening first appeared.
 It lives only while Internly runs.
 If it cannot start, the app falls back to its own scanner and says why on the openings line.
+Openings also come from the public Simplify internship list, read every 4 hours, for the coming year of terms including off-season ones.
+Only the last week of postings is kept, and openings you never applied to are deleted after a week.
 See [packaging](docs/scraper-service/packaging.md) for how it is built and started, and [services/scraper](services/scraper/README.md) for the service itself.
 
 ## Track applications

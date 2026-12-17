@@ -161,6 +161,31 @@ A board that keeps failing is skipped for a while (15 minutes, doubling, up to 6
 The breaker lives in the database next to the board's health, so it survives restarts.
 The app needs no change for any of this: it already treats a board as read only when `lastOk` is newer than the run, and an incomplete or skipped board does not advance `lastOk`.
 
+## The Simplify list and the one week rule
+
+A second source sits next to the company boards: the public SimplifyJobs `listings.json`, read by `scraper/simplify.py` as the built-in source `simplify:summer2027`.
+It is one file of about 14 MB with the posted date and locations of every listing.
+It is read every 4 hours (`SCRAPER_SIMPLIFY_INTERVAL`, 0 turns it off) and the file's ETag is sent, so an unchanged file costs one small request.
+GitHub can throttle a list that is read too often, which is why this is slower than the 15 minute board scans.
+
+What is kept:
+- Active listings in the categories Software, AI/ML/Data and Quant. Hardware and Product are left out because the rules already exclude those roles.
+- US locations only, and only the US ones are shown. The list's short forms ("LA", "Remote", a bare state name) are understood.
+- Bachelor's or Associate's level, or no degree named.
+- A term in the rolling year ahead (`scraper/terms.py`).
+  `Season` and `Term` are fixed choices, not free text.
+  A term counts if it starts after today and within 365 days.
+  In December that is Winter, Spring, Summer and Fall of the next year.
+  In April it is Summer and Fall of this year and Winter and Spring of the next.
+  A listing naming several terms is kept if any is in the window, and its session is the earliest one.
+- The list has no pay, so the "paid" rule cannot apply to it. Pay stays empty.
+
+Only the last week is kept, for every source.
+A posting counts from its posted date, or from the day it was first seen when it has none.
+The store never takes in an older posting, and one that grows older than 7 days is removed and stays removed.
+The app deletes any opening older than a week that was never applied to, once a day, and never touches anything with a status, a path or an application date.
+Removed postings are forgotten by the service after 14 days.
+
 ## Scaling path
 
 Scale means more sources, more concurrency and more reliability, in this order.
