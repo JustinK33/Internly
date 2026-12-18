@@ -146,7 +146,7 @@ struct Root: View {
         }.headerControl().help("Settings").keyboardShortcut(",")
         Button("") { focus = true }.keyboardShortcut("f").frame(width: 0).opacity(0)
       }.buttonStyle(.plain).font(.system(size: 14)).padding(.horizontal, 20).frame(height: 58)
-        .fullScreenTitleBar()
+        .zoomTitleBar()
       Divider()
       Group {
         switch store.tab {

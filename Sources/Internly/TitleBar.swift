@@ -12,7 +12,7 @@ extension View {
     anchorPreference(key: HeaderControls.self, value: .bounds) { [$0] }
   }
 
-  func fullScreenTitleBar() -> some View {
+  func zoomTitleBar() -> some View {
     overlayPreferenceValue(HeaderControls.self) { controls in
       GeometryReader { geo in
         HeaderMonitor(exclusions: controls.map { geo[$0] })
@@ -50,7 +50,7 @@ private struct HeaderMonitor: NSViewRepresentable {
         guard self.bounds.contains(point), point.x >= 80,
           !self.exclusions.contains(where: { $0.insetBy(dx: -3, dy: -2).contains(point) })
         else { return event }
-        window.toggleFullScreen(nil)
+        window.zoom(nil)
         return nil
       }
     }
