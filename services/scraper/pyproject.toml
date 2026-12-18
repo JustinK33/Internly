@@ -16,7 +16,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-scraper = ["boards.txt"]
+scraper = ["boards.txt", "former_boards.txt"]
 
 [tool.ruff]
 line-length = 100
