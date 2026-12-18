@@ -161,6 +161,20 @@ A board that keeps failing is skipped for a while (15 minutes, doubling, up to 6
 The breaker lives in the database next to the board's health, so it survives restarts.
 The app needs no change for any of this: it already treats a board as read only when `lastOk` is newer than the run, and an incomplete or skipped board does not advance `lastOk`.
 
+### Sleep, wake and no network
+
+A Mac that sleeps in the middle of a scan must not turn that into an error.
+- Before each run the service looks up a board host's name, which costs no traffic.
+  If that fails there is no network, so the run does nothing: no board is marked failed, the breaker is not touched, and the scheduler tries again in a minute.
+  Before this, a scan started right after a wake counted every board as failed.
+- `GET /v1/status` says what is running, how far it is, whether the last try was offline, and when the last good scan and the last Simplify read were.
+- The app never waits long on a scan.
+  It starts one with `POST /v1/runs` and watches the board count move, and it gives up waiting only when the count stands still for 120 seconds on a clock that stops while the Mac sleeps.
+  A scan it stopped watching carries on in the service, and the app takes the result on its next look.
+- Once a minute, and after a wake once the network is back, the app asks for the status and takes any run it has not seen.
+  The service keeps its own 15 minute schedule, so the app only asks for a scan when you press Refresh or the list has gone stale.
+- Trouble is a short note on the openings line, never a popup.
+
 ## The Simplify list and the one week rule
 
 A second source sits next to the company boards: the public SimplifyJobs `listings.json`, read by `scraper/simplify.py` as the built-in source `simplify:summer2027`.
