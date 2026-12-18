@@ -167,8 +167,18 @@ struct Root: View {
               Image(systemName: "xmark")
             }
           }.box(12).shadow(radius: 10).padding()
+            .transition(.opacity)
+            .task(id: store.message) {
+              try? await Task.sleep(for: .seconds(5))
+              guard !Task.isCancelled else { return }
+              withAnimation(.easeOut(duration: 0.4)) {
+                store.message = ""
+                store.undoJobs = []
+              }
+            }
         }
       }
+      .animation(.easeInOut(duration: 0.3), value: store.message.isEmpty)
       .sheet(item: $store.panel) { panel in
         Group {
           switch panel {
