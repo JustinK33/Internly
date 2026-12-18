@@ -80,7 +80,10 @@ The app applies the same gate when it merges postings.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+PolyForm Noncommercial 1.0.0. See [LICENSE](LICENSE).
+You can read, run, change and share it for noncommercial use, but not sell it or use it commercially.
+Anyone who shares a copy has to keep the license and the Required Notice line with the author's name.
+This is source-available, not open source in the OSI sense, and it does not cover the Internly name.
 
 ## Quick start
 
