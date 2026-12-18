@@ -54,7 +54,7 @@ import Observation
       return Launch(
         executable: python, arguments: ["-B", "-I", "-X", "utf8", "-m", "scraper.serve"],
         environment: [
-          "SCRAPER_DB": root.appending(path: "scraper.db").path, "SCRAPER_INTERVAL": "900",
+          "SCRAPER_DB": root.appending(path: "scraper.db").path, "SCRAPER_INTERVAL": "3600",
         ], log: root.appending(path: "logs/scraper.log"))
     })
   }

@@ -1,174 +1,40 @@
-ashby:ramp:Ramp
-ashby:openai:OpenAI
-ashby:linear:Linear
 ashby:notion:Notion
-greenhouse:stripe:Stripe
-greenhouse:figma:Figma
-greenhouse:datadog:Datadog
-greenhouse:cloudflare:Cloudflare
-greenhouse:airbnb:Airbnb
-greenhouse:robinhood:Robinhood
 greenhouse:affirm:Affirm
-greenhouse:coinbase:Coinbase
-greenhouse:discord:Discord
-greenhouse:databricks:Databricks
-greenhouse:mongodb:MongoDB
-greenhouse:duolingo:Duolingo
-greenhouse:lyft:Lyft
-greenhouse:janestreet:Jane Street
 greenhouse:verkada:Verkada
 greenhouse:andurilindustries:Anduril
-greenhouse:spaceX:SpaceX
-ashby:Etched:Etched
-ashby:G2:G2
-ashby:Sierra:Sierra
-ashby:Talos-Trading:Talos
-ashby:allen-control-systems:Allen Control Systems
-ashby:american-housing:The American Housing Corporation
 ashby:amplify:Amplify
-ashby:anthelioncap:Anthelion Capital
-ashby:apex-technology-inc:Apex
 ashby:astro-mechanica:Astro Mechanica
-ashby:basecamp-research:Basecamp Research
-ashby:bayesianhealth:Bayesian Health
-ashby:bedrock-robotics:Bedrock Robotics
 ashby:benchling:Benchling
-ashby:crusoe:Crusoe
 ashby:ctgt:CTGT
-ashby:cyvl:Cyvl
-ashby:fab2:Fab2
-ashby:first-resonance:First Resonance
 ashby:gecko-robotics:Gecko Robotics
-ashby:goaly:Goaly
 ashby:hadrian-automation:Hadrian
-ashby:heliux:Heliux
-ashby:ibotta:ibotta
-ashby:illumio:Illumio
 ashby:integrate:Integrate
-ashby:keyrock:Keyrock
-ashby:kira:Kira Learning
-ashby:netic:Netic
-ashby:nexus-cognitive:Nexus Cognitive Technologies
-ashby:pangramlabs:Pangram Labs
-ashby:phoebe-work:Phoebe
-ashby:podium-automation:Podium Automation
-ashby:pylon-labs:Pylon
 ashby:quadrillion-labs:Quadrillion
 ashby:qumulo:Qumulo
-ashby:regent:REGENT
-ashby:reliable-robotics:Reliable Robotics
-ashby:rescale:Rescale
 ashby:rivianvw.tech:Rivian and Volkswagen Group Technologies
-ashby:saronic:Saronic
 ashby:scout-ai:Scout AI
-ashby:semgrep:Semgrep
 ashby:shield:Shield AI
 ashby:skydio:Skydio
-ashby:standinsurance:Stand Insurance
-ashby:starfish-space-inc:Starfish Space
-ashby:telus-digital:TELUS Digital
-ashby:teza-technologies:Teza Technologies
-ashby:the-exploration-company:The Exploration Company
-ashby:vital-lyfe:Vital Lyfe
-ashby:wayve:Wayve
 ashby:winklevosscapital:Winklevoss Capital
 greenhouse:addepar1:Addepar
-greenhouse:appian:Appian
-greenhouse:arcboatcompany:Arc
 greenhouse:asteraearlycareer2027:Astera Labs
 greenhouse:astranis:Astranis
-greenhouse:attainpartners:Attain Partners
-greenhouse:axq:AXQ Capital
-greenhouse:bandwidth:Bandwidth
-greenhouse:biohub:Biohub
 greenhouse:c3ascend:C3.ai
 greenhouse:chicagotradingcampus:Chicago Trading Company
 greenhouse:courierhealth:Courier Health
 greenhouse:cssmerge:Atoms
 greenhouse:ctccampusboard:Chicago Trading Company
-greenhouse:datacor:Datacor
-greenhouse:dept:DEPT
-greenhouse:doordashusa:DoorDash
-greenhouse:duolingounirecruitment:Duolingo
 greenhouse:dvtrading:DV Trading
-greenhouse:ecjobb:CarGurus
-greenhouse:eulerity:Eulerity
-greenhouse:figureai:Figure
-greenhouse:fiveringsllc:Five Rings Capital
-greenhouse:forwardnetworks:Forward Networks
 greenhouse:freeformfuturecorp:Freeform
-greenhouse:fspco-op012325:Flagship Pioneering
 greenhouse:gardacp:Garda Capital Partners
-greenhouse:gofundme:GoFundMe
-greenhouse:gravitonresearchcapital:Graviton
-greenhouse:heartflowinc:HeartFlow
-greenhouse:hivefinancialsystems:Hive Financial Systems
 greenhouse:hpiq:HP IQ
 greenhouse:icapitalnetwork:iCapital Network
-greenhouse:iconiqhandshake:ICONIQ Capital
-greenhouse:integrainterns:Integra FEC
-greenhouse:inversionspace:Inversion Space
-greenhouse:krollbondratingagency:Kroll Bond Rating Agency
-greenhouse:lightmatter:Lightmatter
-greenhouse:mill:Mill
-greenhouse:moloco:Moloco
 greenhouse:muonspace:Muon Space
 greenhouse:nationallifeinsurancecompany:National Life
-greenhouse:nex:Nex
-greenhouse:octaura:Octaura
-greenhouse:opensesame:OpenSesame
-greenhouse:pdtpartners:PDT Partners
-greenhouse:perpay:Perpay
-greenhouse:podium81:Podium
-greenhouse:point72:Point72
-greenhouse:purestorage:Pure Storage
-greenhouse:quantiq:Quantiq
-greenhouse:quberesearchandtechnologies:Qube Research & Technologies
-greenhouse:queracomputinginc:QuEra Computing
 greenhouse:rocketlab:Rocket Lab Corporation
-greenhouse:ruggedrobotics:Rugged Robotics
-greenhouse:samsungresearchamericainternship:Samsung Research America
-greenhouse:scaleai:Scale AI
-greenhouse:sevenresearch:Seven Research
 greenhouse:sharkninjaoperatingllc:SharkNinja
-greenhouse:skhynixmemorysolutionsamericainc:SK hynix
-greenhouse:smartsheetjobads:Smartsheet
-greenhouse:smartsheetur:Smartsheet
-greenhouse:southernpovertylawcenter:SPLC
-greenhouse:spacekinetic:Space Kinetic
-greenhouse:stratolaunch:Stratolaunch
-greenhouse:studentprogram:Esri
-greenhouse:tactilemedical:Tactile Medical
 greenhouse:tanium:Tanium
-greenhouse:terrapowerllc:TerraPower
-greenhouse:thealleninstitute:The Allen Institute for AI
 greenhouse:thenuclearcompany:The Nuclear Company
-greenhouse:transmarketgroup:TransMarket Group
-greenhouse:truveta:Truveta
-greenhouse:usafacts:USAFacts
 greenhouse:vardaspace:Varda Space
-greenhouse:virtu:Virtu Financial
-greenhouse:voloridgeinvestmentmanagement:Voloridge
-greenhouse:voyagertechnologiesinc:Voyager Technologies
-greenhouse:workshop:Workshop
-greenhouse:xantium:Xantium
-lever:analyticpartners:Analytic Partners
-lever:duetti:Duetti
-lever:emersoncollective:Emerson Collective
-lever:epwealth:EP Wealth Advisors
-lever:exowatt:Exowatt
-lever:futo-org:FUTO
-lever:hermeus:Hermeus
-lever:humble-robotics:Humble Robotics
-lever:matchgroup:Tinder
-lever:palantir:Palantir
-lever:pivotal:Pivotal Aero
-lever:questanalytics:Quest Analytics
-lever:solopulseco:SoloPulse
-lever:sonatype:Sonatype
-lever:stradaeducation:Strada Education Foundation
-lever:tri:Toyota Research Institute
-lever:until:UntilLabs
 lever:veeva:Veeva Systems
-lever:xcimer:Xcimer Energy
 lever:zoox:Zoox

@@ -118,7 +118,7 @@ def test_default_boards_seed_the_list_on_first_run(tmp_path: Path) -> None:
     with TestClient(create_app(client=FakeWeb().client(), config=config(tmp_path))) as client:
         sources = _boards(client.get("/v1/sources").json()["sources"])
         run = scan(client)
-    assert len(sources) > 100
+    assert len(sources) > 30
     assert run["total"] == len(sources) and len(run["failed"]) == run["total"]  # nothing routed
 
 

@@ -125,6 +125,13 @@ class Store:
                     "INSERT INTO boards VALUES (?, ?)", [(line, i) for i, line in enumerate(lines)]
                 )
 
+    def migrate_boards(self, former: Sequence[str], current: Sequence[str], now: datetime) -> bool:
+        """Move a list that is still the old default to the new one. A list someone edited stays."""
+        if list(former) == list(current) or self.boards() != list(former):
+            return False
+        self.set_boards(current, now)
+        return True
+
     def set_boards(self, lines: Sequence[str], now: datetime) -> int:
         """Replace the list. Jobs of boards no longer on it are removed, and counted."""
         keep = list(dict.fromkeys(lines))

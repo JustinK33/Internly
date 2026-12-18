@@ -141,7 +141,51 @@ enum Scanner {
     greenhouse:spaceX:SpaceX
     greenhouse:hudsonrivertrading:Hudson River Trading
     """
+  // The boards that have produced something. The rest are in docs/scraper-service/boards-pruned.txt.
   static let defaults = """
+    ashby:notion:Notion
+    greenhouse:affirm:Affirm
+    greenhouse:verkada:Verkada
+    greenhouse:andurilindustries:Anduril
+    ashby:amplify:Amplify
+    ashby:astro-mechanica:Astro Mechanica
+    ashby:benchling:Benchling
+    ashby:ctgt:CTGT
+    ashby:gecko-robotics:Gecko Robotics
+    ashby:hadrian-automation:Hadrian
+    ashby:integrate:Integrate
+    ashby:quadrillion-labs:Quadrillion
+    ashby:qumulo:Qumulo
+    ashby:rivianvw.tech:Rivian and Volkswagen Group Technologies
+    ashby:scout-ai:Scout AI
+    ashby:shield:Shield AI
+    ashby:skydio:Skydio
+    ashby:winklevosscapital:Winklevoss Capital
+    greenhouse:addepar1:Addepar
+    greenhouse:asteraearlycareer2027:Astera Labs
+    greenhouse:astranis:Astranis
+    greenhouse:c3ascend:C3.ai
+    greenhouse:chicagotradingcampus:Chicago Trading Company
+    greenhouse:courierhealth:Courier Health
+    greenhouse:cssmerge:Atoms
+    greenhouse:ctccampusboard:Chicago Trading Company
+    greenhouse:dvtrading:DV Trading
+    greenhouse:freeformfuturecorp:Freeform
+    greenhouse:gardacp:Garda Capital Partners
+    greenhouse:hpiq:HP IQ
+    greenhouse:icapitalnetwork:iCapital Network
+    greenhouse:muonspace:Muon Space
+    greenhouse:nationallifeinsurancecompany:National Life
+    greenhouse:rocketlab:Rocket Lab Corporation
+    greenhouse:sharkninjaoperatingllc:SharkNinja
+    greenhouse:tanium:Tanium
+    greenhouse:thenuclearcompany:The Nuclear Company
+    greenhouse:vardaspace:Varda Space
+    lever:veeva:Veeva Systems
+    lever:zoox:Zoox
+    """
+  // The list before it was pruned. A list still equal to it moves to `defaults`.
+  static let formerDefaults = """
     ashby:ramp:Ramp
     ashby:openai:OpenAI
     ashby:linear:Linear

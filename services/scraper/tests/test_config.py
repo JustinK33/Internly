@@ -7,7 +7,7 @@ from scraper.config import DEFAULT_INTERVAL, from_env
 
 def test_defaults() -> None:
     config = from_env({})
-    assert config.interval == DEFAULT_INTERVAL == 900
+    assert config.interval == DEFAULT_INTERVAL == 3600
     assert config.concurrency == 6
     assert config.retries == 3 and config.host_rps == 10
     assert config.db == Path.home() / "Library/Application Support/Internly/scraper.db"

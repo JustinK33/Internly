@@ -318,7 +318,10 @@ struct Library: Codable {
   var boards = Scanner.defaults
   var lastReport = ""
   mutating func upgradeBoards() {
-    if boards == Scanner.originalBoards {
+    // A list nobody changed moves to the current default. One the user edited is left alone.
+    if BoardSync.lines(boards) == BoardSync.lines(Scanner.originalBoards)
+      || BoardSync.lines(boards) == BoardSync.lines(Scanner.formerDefaults)
+    {
       boards = Scanner.defaults
       lastScan = nil
     }

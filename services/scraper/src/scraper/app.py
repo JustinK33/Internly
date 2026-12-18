@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 
 from scraper import __version__, runner, scheduler
 from scraper.ats import parse_board
-from scraper.boards import default_boards
+from scraper.boards import default_boards, former_boards
 from scraper.config import Config, from_env
 from scraper.fetch import Http, Retry, new_client
 from scraper.models import (
@@ -184,6 +184,7 @@ def create_app(
     config.db.parent.mkdir(parents=True, exist_ok=True)
     store = Store(config.db)
     store.seed_boards(boards if boards is not None else default_boards())
+    store.migrate_boards(former_boards(), default_boards(), datetime.now(UTC))
     http = Http(
         client or new_client(),
         retry=Retry(attempts=config.retries),

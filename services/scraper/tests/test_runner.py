@@ -85,7 +85,7 @@ def test_progress_reports_every_board() -> None:
 
 def test_default_boards_are_valid_and_unique() -> None:
     boards = default_boards()
-    assert len(boards) > 100 and len(set(boards)) == len(boards)
+    assert len(boards) > 30 and len(set(boards)) == len(boards)
     assert all(parse_board(line) is not None for line in boards)
 
 

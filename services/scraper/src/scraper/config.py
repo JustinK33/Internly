@@ -7,7 +7,7 @@ from pathlib import Path
 
 from scraper.runner import DEFAULT_CONCURRENCY
 
-DEFAULT_INTERVAL = 900.0  # seconds between scans, same as the app's 15 minutes
+DEFAULT_INTERVAL = 3600.0  # seconds between scans of the company boards
 DEFAULT_SIMPLIFY_INTERVAL = 4 * 3600.0  # GitHub may throttle a list that is read too often
 
 

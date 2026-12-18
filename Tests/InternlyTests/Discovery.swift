@@ -51,6 +51,24 @@ func verifyDiscovery() {
   db.boards = "ashby:example:Example"
   db.upgradeBoards()
   precondition(db.boards == "ashby:example:Example")
+  // The list before it was pruned moves to the new one, and the next scan runs at once
+  let former = BoardSync.lines(Scanner.formerDefaults), current = BoardSync.lines(Scanner.defaults)
+  precondition(former.count == 174 && current.count < 60 && Set(current).isSubset(of: Set(former)))
+  db.boards = Scanner.formerDefaults
+  db.lastScan = Date()
+  db.upgradeBoards()
+  precondition(db.boards == Scanner.defaults && db.lastScan == nil)
+  // One the user edited, even by one line, is theirs
+  db.boards = Scanner.formerDefaults + "\nashby:mine:Mine"
+  db.upgradeBoards()
+  precondition(db.boards.hasSuffix("ashby:mine:Mine") && BoardSync.lines(db.boards).count == 175)
+  db.boards = BoardSync.lines(Scanner.formerDefaults).dropLast().joined(separator: "\n")
+  db.upgradeBoards()
+  precondition(BoardSync.lines(db.boards).count == 173)
+  // The app and the service start from the same list
+  db.boards = Scanner.defaults
+  db.upgradeBoards()
+  precondition(db.boards == Scanner.defaults)
   var job = Job(
     company: "Test", title: "Software Intern", req: "1", session: "Summer 2027", employerID: "same")
   job.opened = posted
