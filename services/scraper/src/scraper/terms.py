@@ -1,16 +1,12 @@
 """Internship terms ("Summer 2027") as a fixed set of choices, and the window the app keeps.
 
-The window is a rolling year ahead: every term that starts after today and no later than a year
-from today. In December that is Winter, Spring, Summer and Fall of the coming year. In April it is
-Summer and Fall of this year and Winter and Spring of the next. A term that has started, and
-anything the list calls "N/A", is outside it.
+The window is every term that starts after today, however far ahead. A term that has started, and
+anything the list calls "N/A", is outside it. The window shrinks by itself as terms begin.
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from enum import Enum
-
-AHEAD = timedelta(days=365)
 
 
 class Season(Enum):
@@ -52,6 +48,6 @@ class Term:
         return None
 
     def upcoming(self, now: datetime) -> bool:
-        """Does it start after today and within a year of it?"""
+        """Does it start after today?"""
         today = now.date()
-        return today < self.starts <= today + AHEAD
+        return today < self.starts

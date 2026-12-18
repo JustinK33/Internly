@@ -30,9 +30,8 @@ When the opening date is unknown, the app labels the first discovery date separa
 
 The service also reads the public Simplify internship list every 4 hours.
 It keeps active software, data, AI and quant internships in the US that are open to Bachelor's students.
-Terms are a fixed set of choices, and the window is a rolling year ahead.
-In December that is Winter, Spring, Summer and Fall of the next year.
-In April it is Summer and Fall of this year and Winter and Spring of the next.
+Terms are a fixed set of choices, and every term that has not started yet counts, however far ahead.
+Once a term begins it drops out.
 The list has no pay, so these postings carry none.
 
 Every source follows one rule: only the last 7 days of postings are kept.

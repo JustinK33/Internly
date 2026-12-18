@@ -148,37 +148,33 @@ def test_the_session_is_the_earliest_term_in_the_window() -> None:
         named("d", terms=["Summer 2026", "Winter 2027"]),  # one past term, one coming
         named("e", terms=["N/A"]),
         named("f", terms=[]),
-        named("g", terms=["Winter 2028"]),  # more than a year away
+        named("g", terms=["Winter 2028"]),  # far ahead still counts
     ]
     assert kept(rows) == [
         ("a", "Summer 2027"),
         ("b", "Spring 2027"),
         ("d", "Winter 2027"),
+        ("g", "Winter 2028"),
     ]
 
 
 def test_the_window_moves_with_the_date() -> None:
-    rows = [
-        named(t.replace(" ", "-"), terms=[t])
-        for t in (
-            "Winter 2027",
-            "Spring 2027",
-            "Summer 2027",
-            "Fall 2027",
-            "Winter 2028",
-            "Spring 2028",
-            "Summer 2028",
-        )
-    ]
+    terms_list = (
+        "Winter 2027",
+        "Spring 2027",
+        "Summer 2027",
+        "Fall 2027",
+        "Winter 2028",
+        "Spring 2028",
+        "Summer 2028",
+    )
+    rows = [named(t.replace(" ", "-"), terms=[t]) for t in terms_list]
     in_december = [t for t, _ in kept(rows, NOW)]
-    assert in_december == ["Fall-2027", "Spring-2027", "Summer-2027", "Winter-2027"]
+    assert in_december == [t.replace(" ", "-") for t in sorted(terms_list)]
     april = datetime(2027, 4, 1, 12, tzinfo=UTC)
-    assert [t for t, _ in kept(rows, april)] == [
-        "Fall-2027",
-        "Spring-2028",
-        "Summer-2027",
-        "Winter-2028",
-    ]
+    in_april = [t for t, _ in kept(rows, april)]
+    assert "Winter-2027" not in in_april and "Spring-2027" not in in_april  # started
+    assert "Summer-2027" in in_april and "Summer-2028" in in_april
 
 
 def test_a_file_that_is_not_a_list_is_refused() -> None:

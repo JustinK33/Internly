@@ -186,11 +186,9 @@ What is kept:
 - Active listings in the categories Software, AI/ML/Data and Quant. Hardware and Product are left out because the rules already exclude those roles.
 - US locations only, and only the US ones are shown. The list's short forms ("LA", "Remote", a bare state name) are understood.
 - Bachelor's or Associate's level, or no degree named.
-- A term in the rolling year ahead (`scraper/terms.py`).
+- A term that has not started yet, however far ahead (`scraper/terms.py`).
   `Season` and `Term` are fixed choices, not free text.
-  A term counts if it starts after today and within 365 days.
-  In December that is Winter, Spring, Summer and Fall of the next year.
-  In April it is Summer and Fall of this year and Winter and Spring of the next.
+  A term counts if it starts after today, so the window shrinks by itself as terms begin.
   A listing naming several terms is kept if any is in the window, and its session is the earliest one.
 - The list has no pay, so the "paid" rule cannot apply to it. Pay stays empty.
 

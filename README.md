@@ -10,7 +10,7 @@ See the [overview](design/Overview.png) and [application board](design/Applicati
 
 ## What it does
 
-Discover lists US internships and co-ops from about 170 public employer boards (Greenhouse, Lever and Ashby) and from the public Simplify internship list, for a rolling year of terms that includes off-season ones.
+Discover lists US internships and co-ops from about 170 public employer boards (Greenhouse, Lever and Ashby) and from the public Simplify internship list, for every term that has not started yet, off-season ones included.
 You apply in your browser, then choose Mark applied or let a matched confirmation email move the application for you.
 Applications keeps each application's own path through stages, so one can skip the OA and another can have three interview rounds, and Analytics shows how they all flowed.
 
