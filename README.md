@@ -10,7 +10,7 @@ See the [overview](design/Overview.png) and [application board](design/Applicati
 
 ## What it does
 
-Discover lists US internships and co-ops from about 170 public employer boards (Greenhouse, Lever and Ashby) and from the public Simplify internship list, for every term that has not started yet, off-season ones included.
+Discover lists US internships and co-ops from the public Simplify internship list and from a short list of 40 employer boards (Greenhouse, Lever and Ashby) that have produced openings, for every term that has not started yet, off-season ones included.
 You apply in your browser, then choose Mark applied or let a matched confirmation email move the application for you.
 Applications keeps each application's own path through stages, so one can skip the OA and another can have three interview rounds, and Analytics shows how they all flowed.
 
@@ -39,7 +39,7 @@ flowchart LR
     Serve --> API["app.py, FastAPI on 127.0.0.1"]
     App -->|"POST /v1/runs, GET /v1/jobs"| API
     API --> Sched["scheduler.py"]
-    Sched -->|"every 15 min"| Runner["runner.py, ats.py"]
+    Sched -->|"every hour"| Runner["runner.py, ats.py"]
     Sched -->|"every 4 h"| Simplify["simplify.py"]
     Runner -->|"board feeds"| ATS["Greenhouse, Lever, Ashby"]
     Simplify -->|"listings.json, ETag"| GH["raw.githubusercontent.com"]

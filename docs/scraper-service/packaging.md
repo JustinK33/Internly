@@ -55,4 +55,4 @@ If the service list was changed, the app shows that one.
 ## Checks
 
 `Scripts/app-e2e.sh` builds into a scratch folder and runs the real app on scratch data.
-It checks that the service appears, a scan reports 174 boards, a killed service is restarted, a second copy gets no service, a force quit leaves no service, the signature stays valid and real data is untouched.
+It checks that the service appears, a scan reports the default boards, a killed service is restarted, a second copy gets no service, a force quit leaves no service, the signature stays valid and real data is untouched.

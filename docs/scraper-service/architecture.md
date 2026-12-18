@@ -18,7 +18,7 @@ It is designed as an independent backend that happens to run as a local sidecar 
 - Verifies a posting is still live (`Scanner.verify`).
 - Reads the real posting date from JSON-LD (`Scanner.postingDate`).
 - Deduplicates by canonical URL (`String.canonical` in `Models.swift`).
-- Runs about every 15 minutes while the app is open.
+- Runs about every hour while the app is open.
 
 Limits of this setup: scanning only runs while the app runs, adding a source means shipping an app update, and nothing remembers a job once the feed drops it.
 
@@ -172,7 +172,7 @@ A Mac that sleeps in the middle of a scan must not turn that into an error.
   It starts one with `POST /v1/runs` and watches the board count move, and it gives up waiting only when the count stands still for 120 seconds on a clock that stops while the Mac sleeps.
   A scan it stopped watching carries on in the service, and the app takes the result on its next look.
 - Once a minute, and after a wake once the network is back, the app asks for the status and takes any run it has not seen.
-  The service keeps its own 15 minute schedule, so the app only asks for a scan when you press Refresh or the list has gone stale.
+  The service keeps its own hourly schedule, so the app only asks for a scan when you press Refresh or the list has gone stale.
 - Trouble is a short note on the openings line, never a popup.
 
 ## The Simplify list and the one week rule
@@ -180,7 +180,7 @@ A Mac that sleeps in the middle of a scan must not turn that into an error.
 A second source sits next to the company boards: the public SimplifyJobs `listings.json`, read by `scraper/simplify.py` as the built-in source `simplify:summer2027`.
 It is one file of about 14 MB with the posted date and locations of every listing.
 It is read every 4 hours (`SCRAPER_SIMPLIFY_INTERVAL`, 0 turns it off) and the file's ETag is sent, so an unchanged file costs one small request.
-GitHub can throttle a list that is read too often, which is why this is slower than the 15 minute board scans.
+GitHub can throttle a list that is read too often, which is why it is read every 4 hours.
 
 What is kept:
 - Active listings in the categories Software, AI/ML/Data and Quant. Hardware and Product are left out because the rules already exclude those roles.

@@ -36,7 +36,7 @@ curl http://127.0.0.1:8765/v1/jobs
 curl http://127.0.0.1:8765/v1/sources
 ```
 
-The service scans by itself every 15 minutes, and once at startup if the last good scan is older than that.
+The service scans the boards by itself every hour, and once at startup if the last good scan is older than that.
 `POST /v1/runs` starts a scan now.
 `PUT /v1/sources` with `{"boards": [...]}` replaces the board list.
 `GET /v1/jobs?since=<time>&includeRemoved=true` returns what changed, including postings that were removed.
@@ -57,7 +57,7 @@ Settings are environment variables.
 | `SCRAPER_RETRIES` | `3` | Tries per request, the first included. |
 | `SCRAPER_HOST_RPS` | `10` | Requests per second to one host. `0` for no limit. |
 
-A scan of the 174 default boards takes about 30 seconds.
+A scan of the default boards takes well under a minute.
 `POST /v1/runs` accepts an optional body, `{"boards": ["greenhouse:figma:Figma"]}`, to scan other boards.
 Only one scan runs at a time, and starting another returns the running one.
 

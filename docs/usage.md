@@ -23,7 +23,10 @@ ashby:notion:Notion
 lever:zoox:Zoox
 ```
 
-Company boards are checked about every 15 minutes while the app is running and your Mac is awake.
+The default list is the 40 boards that have ever produced an opening, because the other 134 never did and mostly repeated what the Simplify list already has.
+The pruned ones are in [boards-pruned.txt](scraper-service/boards-pruned.txt), and you can paste any back into Settings.
+Company boards are checked about every hour while the app is running and your Mac is awake.
+Boards are the only source of pay ranges, because the Simplify list has none.
 When the opening date is unknown, the app labels the first discovery date separately.
 
 ## The Simplify list and the one week rule
