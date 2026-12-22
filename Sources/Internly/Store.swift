@@ -126,6 +126,7 @@ enum Panel: Identifiable {
       if await scanWithService() { return }
       let why = serviceNote.isEmpty ? "It is not running." : serviceNote
       note = "The built-in scanner was used. " + why + " "
+      scanNote = "The scraper service is not answering, so Simplify listings are not updating."
     }
     let boards = db.boards
     let dated = Set(db.jobs.filter { $0.opened != nil && !$0.source.isEmpty }.map(\.posting))

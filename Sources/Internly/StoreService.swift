@@ -22,7 +22,7 @@ extension Store {
   // True if the service took care of the scan, including when it is slow, offline or failed: that
   // is a note on the openings line, never a popup. False if it could not be reached, so the
   // built-in scanner should run instead.
-  func scanWithService() async -> Bool {
+  func scanWithService(retry: Bool = true) async -> Bool {
     guard let client = await serviceClient() else { return false }
     await syncBoards(with: client)
     do {
@@ -38,6 +38,11 @@ extension Store {
       }
       return true
     } catch ServiceError.unreachable {
+      // A service that is up but silent is stuck. Replace it once and try again.
+      if retry, case .running = service.state {
+        await service.restart()
+        return await scanWithService(retry: false)
+      }
       return false
     } catch {
       scanNote = "The last scan failed. It will try again."
