@@ -30,6 +30,8 @@ private let fakeService = """
     locked) echo "another scraper service is running" >&2; exit 2 ;;
     store) exit 3 ;;
     notoken) exit 4 ;;
+    chatty) echo '{"event":"ready","port":4242,"version":"t"}'
+      head -c 200000 /dev/zero | tr '\\0' x; echo; touch "$FAKE_RECORD/wrote"; cat > /dev/null; exit 0 ;;
     silent) cat > /dev/null; exit 0 ;;
     crash) echo '{"event":"ready","port":4242,"version":"t"}'; sleep 0.3; exit 1 ;;
     *) echo '{"event":"ready","port":4242,"version":"t"}'; cat > /dev/null; exit 0 ;;
@@ -121,6 +123,12 @@ func verifyServiceProcess() async throws {
   precondition(starts() == 3, "an old exit caused another start, got \(starts())")
   precondition(alive(pid()), "an old exit closed the new child's input")
   await service.stop()
+
+  // A child that keeps writing to stdout after the ready line must never block on a full pipe
+  let chatty = make("chatty")
+  await chatty.start()
+  await until("chatty child wrote it all", 10) { fm.fileExists(atPath: dir.appending(path: "wrote").path) }
+  await chatty.stop()
 
   // Not running when the app is not given a service to run
   let missing = ServiceProcess(launch: { nil })

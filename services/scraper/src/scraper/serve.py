@@ -72,7 +72,9 @@ def main() -> int:
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))  # this Mac only, any free port
     listener.listen()
-    server = uvicorn.Server(uvicorn.Config(app, log_level="info"))
+    # The access log goes to stdout, which the app reads only once (the ready line). Left on, it
+    # fills the 64 KB pipe and blocks the whole event loop. stdout carries the ready line only.
+    server = uvicorn.Server(uvicorn.Config(app, log_level="info", access_log=False))
     threading.Thread(target=_watch_stdin, args=(server,), daemon=True).start()
 
     def stop(signum: int, frame: object) -> None:

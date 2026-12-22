@@ -259,7 +259,11 @@ import Observation
           return once.finish(nil)
         }
         guard let line = buffer.add(data) else { return }
-        handle.readabilityHandler = nil
+        // Keep reading and drop whatever follows: a child that writes more than the 64 KB pipe
+        // holds would otherwise block for good.
+        handle.readabilityHandler = { drain in
+          if drain.availableData.isEmpty { drain.readabilityHandler = nil }
+        }
         struct Ready: Decodable {
           var event: String
           var port: Int

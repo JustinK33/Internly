@@ -244,3 +244,14 @@ def test_running_never_writes_into_the_package_folder(
     service.close_stdin()
     assert service.process.wait(timeout=5) == 0
     assert sorted(p.relative_to(copy) for p in copy.rglob("*")) == before
+
+
+def test_it_stays_responsive_when_nobody_reads_its_stdout(
+    services: list[Service], tmp_path: Path
+) -> None:
+    """The app reads only the ready line. Anything else written to stdout fills the 64 KB pipe and
+    freezes the service, so a flood of requests must not put a single byte there."""
+    service = start(services, tmp_path)
+    service.ready()
+    for _ in range(1500):  # an access-log line each would be well over 64 KB
+        assert service.get("/v1/health")[0] == 200
