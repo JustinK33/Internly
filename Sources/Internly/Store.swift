@@ -20,6 +20,8 @@ enum Panel: Identifiable {
 }
 @MainActor @Observable final class Store {
   var db = Library()
+  var profile = Profile()
+  private var canWriteProfile = true
   var tab = Tab.overview
   var search = ""
   var message = ""
@@ -51,6 +53,10 @@ enum Panel: Identifiable {
     NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
     ) { [weak self] _ in Task { @MainActor in await self?.afterWake() } }
+    do { profile = try Profile.load(from: DataFolder.root) } catch {
+      self.error = "Unable to load your profile. Saving it is disabled to protect existing data."
+      canWriteProfile = false
+    }
     if FileManager.default.fileExists(atPath: file.path) {
       do {
         db = try JSONDecoder().decode(Library.self, from: Data(contentsOf: file))
@@ -60,6 +66,10 @@ enum Panel: Identifiable {
         canWrite = false
       }
     }
+  }
+  func saveProfile() {
+    guard canWriteProfile else { return }
+    do { try profile.save(to: DataFolder.root) } catch { self.error = error.localizedDescription }
   }
   func save(_ msg: String = "") {
     guard canWrite else { return }
