@@ -49,7 +49,15 @@ struct Discover: View {
           ProgressView().controlSize(.small)
         }
         if !store.scanNote.isEmpty { Text(store.scanNote).foregroundStyle(.orange).font(.callout) }
-        Text("\(jobs.count) openings").foregroundStyle(.secondary).help(store.db.lastReport)
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+          if let text = store.freshness.label(now: context.date) {
+            let level = store.freshness.level(now: context.date, wokeAt: store.wokeAt) ?? .fine
+            Text(text).font(.callout)
+              .foregroundStyle(level == .red ? .red : level == .amber ? .orange : .secondary)
+              .help(store.freshness.detail(now: context.date))
+          }
+        }
+        Text("\(jobs.count) opening\(jobs.count == 1 ? "" : "s")").foregroundStyle(.secondary).help(store.db.lastReport)
         Button {
           Task { await store.scan() }
         } label: {

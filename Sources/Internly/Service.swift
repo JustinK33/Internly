@@ -39,6 +39,56 @@ struct ServiceStatus: Decodable {
   var offline: Bool?
   var lastRun: RunInfo?
   var lastSuccessAt: Date?
+  var simplifyLastOk: Date?
+}
+
+// How old the openings are, and whether that is a problem. The boards are scanned every hour and the
+// Simplify list is read every 4 hours, so each has its own limits. The newest of the two is what the
+// header shows, the worse of the two decides the color.
+struct Freshness: Equatable {
+  enum Level: Int, Comparable {
+    case fine, amber, red
+    static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
+  }
+  var boards: Date?
+  var simplify: Date?
+  var serviceDown = false
+
+  // Nil when nothing has been read yet (first launch), so there is nothing to judge.
+  // ponytail: the first 2 minutes after a wake are never flagged, the refresh needs that long;
+  // a smarter check would wait for the refresh itself.
+  func level(now: Date, wokeAt: Date? = nil) -> Level? {
+    guard boards != nil || simplify != nil else { return nil }
+    if let wokeAt, now.timeIntervalSince(wokeAt) < 120 { return .fine }
+    func grade(_ date: Date?, amber: Double, red: Double) -> Level {
+      guard let date else { return .fine }
+      let age = now.timeIntervalSince(date)
+      return age > red ? .red : age > amber ? .amber : .fine
+    }
+    return max(grade(boards, amber: 3 * 3600, red: 8 * 3600), grade(simplify, amber: 8 * 3600, red: 16 * 3600))
+  }
+
+  func label(now: Date) -> String? {
+    guard let newest = [boards, simplify].compactMap({ $0 }).max() else { return nil }
+    return "Updated " + Self.age(of: newest, now: now)
+  }
+
+  func detail(now: Date) -> String {
+    var parts = [
+      "Boards " + (boards.map { Self.age(of: $0, now: now) } ?? "not read yet"),
+      "Simplify " + (simplify.map { Self.age(of: $0, now: now) } ?? "not read yet"),
+    ]
+    if serviceDown { parts.append("scraper service not answering") }
+    return parts.joined(separator: " · ")
+  }
+
+  static func age(of date: Date, now: Date) -> String {
+    let minutes = Int(max(0, now.timeIntervalSince(date)) / 60)
+    if minutes < 1 { return "just now" }
+    if minutes < 60 { return "\(minutes) min ago" }
+    if minutes < 48 * 60 { return "\(minutes / 60) h ago" }
+    return "\(minutes / 1440) d ago"
+  }
 }
 
 enum ScanOutcome {

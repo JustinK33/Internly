@@ -35,6 +35,8 @@ enum Panel: Identifiable {
   let service = ServiceProcess.bundled()
   var serviceNote = ""
   var scanNote = ""  // how the scanning is going, shown on the openings line
+  var freshness = Freshness()  // how old the openings are, shown next to the count
+  var wokeAt: Date?  // the Mac woke from sleep at this time
   var importedRun: String?  // the last service run whose postings were taken in
   var boardsSynced = false
   let sweeper = LogoSweeper()
@@ -126,7 +128,7 @@ enum Panel: Identifiable {
       if await scanWithService() { return }
       let why = serviceNote.isEmpty ? "It is not running." : serviceNote
       note = "The built-in scanner was used. " + why + " "
-      scanNote = "The scraper service is not answering, so Simplify listings are not updating."
+      scanNote = "Scraper service not answering. Simplify is not updating."
     }
     let boards = db.boards
     let dated = Set(db.jobs.filter { $0.opened != nil && !$0.source.isEmpty }.map(\.posting))
@@ -140,6 +142,7 @@ enum Panel: Identifiable {
     }
     for job in result.jobs where db.take(job) { fresh.append(job) }
     db.lastScan = Date()
+    freshness.boards = db.lastScan
     let visible = db.openings
     let matched = visible.filter { result.success.contains($0.source) }.count
     db.lastReport =

@@ -203,6 +203,7 @@ extension Store {
   func start() {
     guard !started else { return }
     started = true
+    freshness.boards = db.lastScan
     sweepLogos()  // catches up companies that were added before logos were tracked
     Task {
       while !Task.isCancelled {

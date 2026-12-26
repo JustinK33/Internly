@@ -81,6 +81,9 @@ struct Preferences: View {
             "A helper that runs on this Mac and checks the employer boards for Internly. It remembers when each opening first appeared. When it is off or not running, Internly checks the boards itself."
           ).foregroundStyle(.secondary)
           Text(serviceStatus).font(.caption)
+          if store.freshness.label(now: .now) != nil {
+            Text(store.freshness.detail(now: .now)).font(.caption).foregroundStyle(.secondary)
+          }
           if service {
             Button("Restart service") { Task { await store.service.restart() } }
               .disabled(!serviceURL.clean.isEmpty)

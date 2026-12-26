@@ -43,6 +43,7 @@ extension Store {
         await service.restart()
         return await scanWithService(retry: false)
       }
+      freshness.serviceDown = true
       return false
     } catch {
       scanNote = "The last scan failed. It will try again."
@@ -57,6 +58,9 @@ extension Store {
     guard !scanning, let client = await serviceClient() else { return false }
     do {
       let status = try await client.status()
+      freshness = Freshness(
+        boards: status.lastSuccessAt ?? freshness.boards,
+        simplify: status.simplifyLastOk ?? freshness.simplify)
       if status.offline == true {
         scanNote = "Offline. It will try again in a minute."
       } else if status.lastRun?.status == "failed" {
@@ -69,6 +73,7 @@ extension Store {
       }
       return true
     } catch ServiceError.unreachable {
+      freshness.serviceDown = true
       return false
     } catch {
       scanNote = "The scraper service did not answer. It will try again."
@@ -79,6 +84,8 @@ extension Store {
   private func take(_ result: ServiceScan, from client: ServiceClient) async {
     let initial = db.lastScan == nil
     importedRun = result.run.id
+    freshness.boards = Date()
+    freshness.serviceDown = false
     let fresh = db.apply(service: result.jobs, readOK: result.readOK)
     db.lastScan = Date()
     let visible = db.openings
@@ -96,6 +103,7 @@ extension Store {
   // After the Mac wakes: wait for the network, take what the service has, and ask for a scan if the
   // list has gone stale.
   func afterWake() async {
+    wokeAt = Date()
     _ = await Network.isUp(within: 30)
     guard ServiceSettings.enabled else { return }
     _ = await refreshFromService()

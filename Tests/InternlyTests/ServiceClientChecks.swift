@@ -228,7 +228,7 @@ func verifyServiceClient() async throws {
       (
         200,
         """
-        {"running":true,"done":2,"total":9,"offline":false,"lastSuccessAt":"2026-12-17T10:00:00Z",
+        {"running":true,"done":2,"total":9,"offline":false,"lastSuccessAt":"2026-12-17T10:00:00Z","simplifyLastOk":"2026-12-17T09:00:00Z",
          "lastRun":\(run("r5", "done"))}
         """
       )
@@ -236,10 +236,10 @@ func verifyServiceClient() async throws {
   ])
   let status = try await client.status()
   precondition(status.running && status.done == 2 && status.total == 9 && status.offline == false)
-  precondition(status.lastRun?.id == "r5" && status.lastSuccessAt != nil)
+  precondition(status.lastRun?.id == "r5" && status.lastSuccessAt != nil && status.simplifyLastOk != nil)
   Stub.reset(["GET /v1/status": [(200, #"{"running":false,"done":0,"total":0}"#)]])
   let idle = try await client.status()
-  precondition(!idle.running && idle.offline == nil && idle.lastRun == nil)
+  precondition(!idle.running && idle.offline == nil && idle.lastRun == nil && idle.simplifyLastOk == nil)
   Stub.reset(failure: .cannotConnectToHost)
   await fails(.unreachable) { _ = try await client.scan(pollEvery: .milliseconds(1)) { _, _ in } }
 
@@ -250,7 +250,7 @@ func verifyServiceClient() async throws {
 func verifyApply() {
   let old = Date(timeIntervalSince1970: 1_700_000_000)
   let first = Date(timeIntervalSince1970: 1_600_000_000)
-  let now = Date(timeIntervalSince1970: 1_797_292_800)
+  let now = Date()  // the 7-day rule runs on the real clock, so a fixed date goes stale
   func posting(_ req: String, board: String = "ashby:a:A") -> Job {
     var job = Job(
       company: "Acme", title: "Intern \(req)", link: "https://x.test/\(req)", req: req,
