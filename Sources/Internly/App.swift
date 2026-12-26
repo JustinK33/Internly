@@ -153,6 +153,7 @@ struct Root: View {
         case .overview, .analytics: Overview(store: store)
         case .discover: Discover(store: store)
         case .applications: Applications(store: store)
+        case .profile: ProfileView(store: store)
         }
       }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }.background(Color.base).ignoresSafeArea(.container, edges: .top)

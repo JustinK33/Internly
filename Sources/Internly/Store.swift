@@ -6,6 +6,7 @@ enum Tab: String, CaseIterable {
   case discover = "Discover"
   case applications = "Applications"
   case analytics = "Analytics"
+  case profile = "Profile"
 }
 enum Panel: Identifiable {
   case settings, review
