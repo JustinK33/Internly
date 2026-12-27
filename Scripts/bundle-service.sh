@@ -52,13 +52,18 @@ while IFS= read -r -d '' f; do
         codesign --force --sign "$identity" --timestamp=none "$f" 2>/dev/null
     fi
 done < <(find "$dest" -type f \( -name '*.so' -o -name '*.dylib' \) -print0)
+# The Node program that drives the browser for Playwright.
+node="$site/playwright/driver/node"
+[ -x "$node" ] || { echo "Playwright's driver is missing." >&2; exit 1; }
+codesign --force --sign "$identity" --timestamp=none "$node" 2>/dev/null
 codesign --force --sign "$identity" --timestamp=none "$(readlink -f "$python")" 2>/dev/null
 
 # Nothing may still point at this machine: Homebrew, /usr/local, or the build folder.
 bad=0
 while IFS= read -r -d '' f; do
     if macho "$f"; then
-        outside="$(otool -L "$f" | tail -n +2 | awk '{print $1}' \
+        # Only indented lines are dependencies, a universal binary has a header per architecture.
+        outside="$(otool -L "$f" | grep '^[[:space:]]' | awk '{print $1}' \
             | grep -vE '^(/usr/lib/|/System/|@(rpath|loader_path|executable_path)/)' || true)"
         if [ -n "$outside" ]; then
             echo "$f links outside the app:" >&2
@@ -70,7 +75,9 @@ done < <(find "$dest" -type f -print0)
 [ "$bad" = 0 ] || { echo "The bundled Python is not self-contained." >&2; exit 1; }
 
 # The finished copy must start and import the service with nothing from this machine's environment.
-env -i "$python" -B -I -c "import scraper.serve, ats.serve, uvicorn, pydantic_core, httpx2, pypdf" \
+env -i "$python" -B -I -c "import scraper.serve, ats.serve, apply.serve, playwright.async_api, pypdf" \
     || { echo "The bundled Python cannot import the services." >&2; exit 1; }
+
+env -i "$node" --version > /dev/null || { echo "Playwright's driver does not run." >&2; exit 1; }
 
 echo "Bundled the service: $(du -sh "$dest" | cut -f1)"
