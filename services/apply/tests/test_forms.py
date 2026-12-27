@@ -12,6 +12,8 @@ from fake_sites import URLS, FakeSites, chrome
 
 from apply.browser import Chrome, Filled
 from apply.models import ApplyRequest, FormField
+from apply.runner import Runner
+from apply.store import Store
 
 FULL = FIELDS | {"location": "Springfield, IL, USA", "hourlyPay": "30"}
 
@@ -182,3 +184,34 @@ def test_a_dry_run_sends_nothing(tmp_path: Path) -> None:
             await browser.submit("r")
 
     run(tmp_path, check, dry_run=True)
+
+
+@pytest.mark.parametrize(
+    "mode,score,sent", [("submit", 90, 1), ("submit", 10, 0), ("review", 90, 0)]
+)
+def test_the_whole_run_submits_only_when_it_may(
+    tmp_path: Path, mode: str, score: int, sent: int
+) -> None:
+    async def check(browser: Chrome, sites: FakeSites) -> None:
+        store = Store(tmp_path / "apply.db")
+        runner = Runner(store, browser)
+        # The made up Ashby form has nothing that needs a person.
+        wanted = application(
+            "ashby",
+            mode=mode,
+            unlockedSites=["ashby"],
+            submitSites=["ashby"],
+            countdown=0,
+            score=score,
+        )
+        run_id = store.add(wanted, "ashby").id
+        await runner.fill_next()
+        for _ in range(20):
+            await runner.tick()
+            await asyncio.sleep(0.05)
+        assert len(sites.submissions) == sent
+        done = runner.view(run_id)
+        assert done and done.status == ("submitted" if sent else "ready"), done
+        assert done.auto == bool(sent)
+
+    run(tmp_path, check)
