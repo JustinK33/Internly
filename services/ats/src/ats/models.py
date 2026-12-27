@@ -32,3 +32,14 @@ class Result(BaseModel):
     missing: list[str] = []
     evidenced: list[str] = []  # keywords found in the resume or in your experience
     fixes: list[str] = []
+
+
+class Link(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(max_length=2000)
+
+
+class Description(BaseModel):
+    description: str = ""
+    reason: str = ""

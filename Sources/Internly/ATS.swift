@@ -34,6 +34,20 @@ extension ServiceClient {
   }
 }
 
+extension ServiceClient {
+  // The description published on the posting's own page, or why there is none.
+  func description(of link: String) async throws -> (text: String, reason: String) {
+    struct Reply: Decodable {
+      var description: String
+      var reason: String
+    }
+    let body = try JSONEncoder().encode(["url": link])
+    let reply = try decode(
+      Reply.self, from: await send("POST", "/v1/description", body: body, timeout: 40))
+    return (reply.description, reply.reason)
+  }
+}
+
 extension Profile {
   // Everything you wrote about your work, as evidence for the skills a posting asks for.
   var experienceText: String {

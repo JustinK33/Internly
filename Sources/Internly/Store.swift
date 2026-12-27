@@ -39,7 +39,7 @@ enum Panel: Identifiable {
   var importEvent: String?
   let service = ServiceProcess.scraper()
   let ats = ServiceProcess.bundled("ats")  // started the first time a score is wanted
-  var pastedDescriptions = [UUID: String]()  // for openings that came without one
+  var descriptions = [UUID: String]()  // fetched or pasted, for openings that came without one
   var serviceNote = ""
   var scanNote = ""  // how the scanning is going, shown on the openings line
   var freshness = Freshness()  // how old the openings are, shown next to the count

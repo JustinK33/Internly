@@ -9,9 +9,10 @@ struct ATSPanel: View {
   @State private var loading = false
   @State private var draft = ""
   @State private var attempt = 0
+  @State private var missingReason = ""  // why the posting's page gave no description
 
   private var resume: Document? { store.profile.defaultDocument(.resume) }
-  private var description: String { store.pastedDescriptions[job.id] ?? job.details }
+  private var description: String { store.descriptions[job.id] ?? job.details }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -37,15 +38,18 @@ struct ATSPanel: View {
         store.profilePage = .profile
         store.go(.profile)
       }
+    } else if loading {
+      ProgressView().controlSize(.small)
     } else if description.clean.isEmpty {
-      Text("This opening has no description. Paste it to score against it.")
-        .foregroundStyle(.secondary)
+      Text(
+        (missingReason.isEmpty ? "This opening has no description." : missingReason)
+          + " Paste it here to score against it."
+      )
+      .foregroundStyle(.secondary)
       TextEditor(text: $draft).font(.body).frame(height: 100).scrollContentBackground(.hidden)
         .padding(6).background(Color.base, in: RoundedRectangle(cornerRadius: 6))
         .accessibilityLabel("Job description")
-      Button("Score") { store.pastedDescriptions[job.id] = draft }.disabled(draft.clean.isEmpty)
-    } else if loading {
-      ProgressView().controlSize(.small)
+      Button("Score") { store.descriptions[job.id] = draft }.disabled(draft.clean.isEmpty)
     } else if !failure.isEmpty {
       Text("Scoring is unavailable. " + failure).foregroundStyle(.orange)
       Button("Retry") { attempt += 1 }
@@ -131,10 +135,18 @@ struct ATSPanel: View {
   private func load() async {
     failure = ""
     result = nil
-    guard let resume, !description.clean.isEmpty else { return }
+    guard let resume else { return }
     loading = true
     defer { loading = false }
     do {
+      if description.clean.isEmpty {
+        let (text, reason) = try await store.fetchDescription(job)
+        try Task.checkCancellation()
+        missingReason = reason
+        // Setting it starts this again, which then scores it.
+        if !text.isEmpty { store.descriptions[job.id] = text }
+        return
+      }
       let found = try await store.score(resume, against: description)
       try Task.checkCancellation()
       result = found
@@ -149,12 +161,22 @@ struct ATSPanel: View {
 }
 
 extension Store {
-  func score(_ resume: Document, against description: String) async throws -> ATSResult {
+  private func atsClient() async throws -> ServiceClient {
     await ats.start()
     guard let client = ats.client else {
       if case .failed(let why) = ats.state { throw ServiceError.failed(why) }
       throw ServiceError.unreachable
     }
+    return client
+  }
+
+  func fetchDescription(_ job: Job) async throws -> (text: String, reason: String) {
+    guard let link = job.link.web else { return ("", "This opening has no link.") }
+    return try await atsClient().description(of: link.absoluteString)
+  }
+
+  func score(_ resume: Document, against description: String) async throws -> ATSResult {
+    let client = try await atsClient()
     let data = try Data(contentsOf: DataFolder.root.appending(path: resume.path))
     return try await client.score(
       filename: resume.name, resume: data, description: description,

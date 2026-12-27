@@ -258,7 +258,7 @@ struct JobDetails: View {
       }
       ATSPanel(store: store, job: job)
       Text("About the role").font(.title2.bold())
-      Text(job.details).lineSpacing(4).textSelection(.enabled)
+      Text(store.descriptions[job.id] ?? job.details).lineSpacing(4).textSelection(.enabled)
     }.frame(maxWidth: .infinity, alignment: .leading)
   }
 }

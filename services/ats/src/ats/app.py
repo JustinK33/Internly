@@ -1,11 +1,12 @@
-"""The API. Nothing is stored: the resume arrives with the request and is gone after the answer."""
+"""The API. Nothing is stored: what arrives with a request is gone after the answer."""
 
+import httpx2 as httpx
 from fastapi import FastAPI
 from internly_common.auth import require_token
 
-from ats import __version__
+from ats import __version__, posting
 from ats.extract import Unreadable, read
-from ats.models import Request, Result
+from ats.models import Description, Link, Request, Result
 from ats.score import score
 
 
@@ -28,5 +29,13 @@ def create_app(token: str | None = None) -> FastAPI:
         except Unreadable as error:
             return Result(reason=str(error))
         return score(resume, request.description, request.experience)
+
+    @app.post("/v1/description")
+    async def post_description(link: Link) -> Description:
+        async with httpx.AsyncClient(timeout=15) as client:
+            try:
+                return Description(description=await posting.description(link.url, client))
+            except posting.NotFound as error:
+                return Description(reason=str(error))
 
     return app
