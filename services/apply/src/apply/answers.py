@@ -47,6 +47,7 @@ SCHOOL = (
     r"(which|what) (school|university)"
 )
 GRADUATION = r"graduation (date|month|year)|(expected|anticipated) graduation|when .*graduat"
+LOCATION = r"^(what is your )?(current )?location|where are you (currently )?(located|based)"
 PAY = r"salary|compensation|pay (expectation|requirement|rate)|hourly rate|desired pay"
 DEMOGRAPHIC = (
     r"\b(gender|sex|race|racial|ethnic\w*|hispanic|latin[oax]|veteran|disabilit\w+|disabled|"
@@ -174,7 +175,7 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         (r"^city", parts[0] if len(parts) > 1 else ""),
         (r"^state( province)?$|^province", parts[1] if len(parts) > 2 else ""),
         (r"^country( of residence)?$", _country(location)),
-        (r"^(current )?location|where are you (currently )?(located|based)", location),
+        (LOCATION, location),
         (SCHOOL, school.get("school", "")),
         (r"^degree", school.get("degree", "")),
         (r"^(major|discipline|field of study)|your major", school.get("major", "")),
@@ -185,7 +186,10 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         ),
         (r"^current (company|employer)", job.get("company", "")),
         (r"^current (title|position|role)", job.get("title", "")),
-        (r"(earliest|available|preferred) start date|when can you start", f.get("startDate", "")),
+        (
+            r"(earliest|available|preferred) start date|when can you start|date of availability",
+            f.get("startDate", ""),
+        ),
         (r"(latest )?end date|available until", f.get("endDate", "")),
         (r"relocat", f.get("relocate", "")),
     ]

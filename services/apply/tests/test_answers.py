@@ -6,6 +6,7 @@ from apply.salary import hourly_range
 
 
 def value(label: str, kind: str = "text", **kwargs: object) -> str | None:
+    kwargs.setdefault("fields", FIELDS | {"startDate": "June 2027"})
     return resolve(Question(label, kind), request(**kwargs)).value  # type: ignore[arg-type]
 
 
@@ -25,6 +26,8 @@ def value(label: str, kind: str = "text", **kwargs: object) -> str | None:
         ("State", "IL"),
         ("Country", "United States"),
         ("Current location", "Springfield, IL, USA"),
+        ("What is your current location? *", "Springfield, IL, USA"),
+        ("Please provide your date of availability.*", "June 2027"),
         ("Which school do you attend?✱", "State University"),
         ("When are you graduating? Please list the full month and year", "May 2028"),
         ("End date month", "May"),
