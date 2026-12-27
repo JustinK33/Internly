@@ -1,113 +1,70 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
+// The profile: what auto fill types for you, as pages with a sidebar.
 struct ProfileView: View {
   @Bindable var store: Store
-  @State var choosing = false
 
   var body: some View {
-    // The title sits inside the form, so it lines up with the cards at any window width.
-    Form {
-      Section {
-        HStack {
-          Text(store.profile.defaultDocument(.resume)?.name ?? "No resume yet")
-          Spacer()
-          if let resume = store.profile.defaultDocument(.resume) {
-            Button("Open") { NSWorkspace.shared.open(DataFolder.root.appending(path: resume.path)) }
-          }
-          Button("Choose PDF or Word file…") { choosing = true }
-        }
-      } header: {
+    HStack(alignment: .top, spacing: 24) {
+      sidebar.frame(width: 230)
+      ScrollView {
         VStack(alignment: .leading, spacing: 16) {
-          Text("Profile").heading()
-          Text("Used to fill applications for you. It stays on this Mac.").font(.body)
-            .foregroundStyle(.secondary)
-          Text("Resume")
-        }
-      }
-      Section("Personal") { rows(ProfileField.contact + ProfileField.address + ProfileField.links) }
-      Section {
-        rows(ProfileField.authorization + ProfileField.demographics)
-      } header: {
-        Text("Work eligibility and demographics")
-      } footer: {
-        Text("Never guessed. Anything left blank stays blank on the application.")
-      }
-      Section {
-        rows(ProfileField.pay)
-      } header: {
-        Text("Expected pay")
-      } footer: {
-        Text("For postings that show no pay. When a posting shows its pay, that is used.")
-      }
-      Section("Skills") {
-        TextField(
-          "Skills", text: $store.profile.skills, prompt: Text("Python, Swift, PostgreSQL"),
-          axis: .vertical
-        ).lineLimit(2...6).labelsHidden()
-      }
-      ForEach($store.profile.experience) { $item in
-        Section(item.company.isEmpty ? "Experience" : "Experience · " + item.company) {
-          TextField("Title", text: $item.title)
-          TextField("Company", text: $item.company)
-          TextField("Location", text: $item.location)
-          TextField("Start", text: $item.start, prompt: Text("Jun 2026"))
-          TextField("End", text: $item.end, prompt: Text("Oct 2026 or Present"))
-          TextField("Type", text: $item.kind, prompt: Text("Internship"))
-          VStack(alignment: .leading, spacing: 8) {
-            Text("Description")
-            TextField(
-              "Description", text: $item.summary, prompt: Text("What you did"), axis: .vertical
-            ).lineLimit(3...12).labelsHidden().multilineTextAlignment(.leading)
+          Text(store.profilePage.rawValue).heading()
+          switch store.profilePage {
+          case .profile: ProfilePageView(store: store)
+          case .personal: PersonalInfoView(store: store)
+          case .preferences: PreferencesView(store: store)
+          case .autofill: EmptyView()
           }
-          Button("Remove", role: .destructive) {
-            store.profile.experience.removeAll { $0.id == item.id }
-          }
-        }
-      }
-      Section { Button("Add experience") { store.profile.experience.append(Experience()) } }
-      ForEach($store.profile.education) { $item in
-        Section(item.school.isEmpty ? "Education" : "Education · " + item.school) {
-          TextField("School", text: $item.school)
-          TextField("Degree", text: $item.degree, prompt: Text("Bachelor of Science"))
-          TextField("Major", text: $item.major)
-          TextField("Start", text: $item.start, prompt: Text("Sep 2024"))
-          TextField("End", text: $item.end, prompt: Text("May 2028"))
-          TextField("GPA", text: $item.gpa)
-          Button("Remove", role: .destructive) {
-            store.profile.education.removeAll { $0.id == item.id }
-          }
-        }
-      }
-      Section { Button("Add education") { store.profile.education.append(Education()) } }
-    }.formStyle(.grouped).scrollContentBackground(.hidden)
-      .onChange(of: store.profile) { store.saveProfile() }
-      .fileImporter(
-        isPresented: $choosing,
-        allowedContentTypes: [.pdf] + ["doc", "docx"].compactMap { UTType(filenameExtension: $0) }
-      ) { result in
-        do {
-          let url = try result.get()
-          let scoped = url.startAccessingSecurityScopedResource()
-          defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-          try store.profile.addDocument(url, as: .resume, in: DataFolder.root)
-        } catch { store.error = "The resume could not be added. " + error.localizedDescription }
-      }
+        }.frame(maxWidth: 780, alignment: .leading).padding(.bottom, 24)
+      }.frame(maxWidth: 780)
+    }.frame(maxWidth: .infinity, alignment: .top)
   }
 
-  @ViewBuilder func rows(_ list: [ProfileField]) -> some View {
-    ForEach(list) { field in
-      let value = Binding(
-        get: { store.profile.fields[field.id] ?? "" },
-        set: { store.profile.fields[field.id] = $0 })
-      if field.choices.isEmpty {
-        TextField(field.label, text: value, prompt: Text("Add"))
-      } else {
-        Picker(field.label, selection: value) {
-          Text("Not set").tag("")
-          ForEach(field.choices, id: \.self) { Text($0).tag($0) }
-        }
+  private var sidebar: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text("My career hub").font(.headline)
+      ForEach(ProfilePage.allCases, id: \.self) { page in
+        let selected = store.profilePage == page
+        Button {
+          store.profilePage = page
+        } label: {
+          VStack(alignment: .leading, spacing: 3) {
+            Text(page.rawValue).fontWeight(.semibold)
+            Text(page.subtitle).font(.caption).foregroundStyle(.secondary)
+          }.frame(maxWidth: .infinity, alignment: .leading).box(12)
+            .overlay(
+              RoundedRectangle(cornerRadius: 9).stroke(
+                selected ? Color.accentColor : .clear, lineWidth: 2)
+            ).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
       }
+      strength.padding(.top, 8)
+      Text("Saved on this Mac only.").font(.caption).foregroundStyle(.secondary)
+    }
+  }
+
+  private var strength: some View {
+    let strength = store.profile.strength
+    return VStack(alignment: .leading, spacing: 8) {
+      Text("Profile strength \(strength.percent)%").fontWeight(.semibold)
+      ProgressView(value: Double(strength.percent), total: 100).labelsHidden()
+        .accessibilityLabel("Profile strength")
+      ForEach(strength.missing, id: \.label) { gap in
+        Button(gap.label, systemImage: "plus.circle") { store.profilePage = gap.page }
+          .buttonStyle(.plain).font(.callout).foregroundStyle(.secondary)
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading).box(12)
+  }
+}
+
+extension ProfilePage {
+  var subtitle: String {
+    switch self {
+    case .profile: "Resume and experience"
+    case .personal: "Contact and demographics"
+    case .preferences: "Roles, pay and dates"
+    case .autofill: "How forms get filled"
     }
   }
 }

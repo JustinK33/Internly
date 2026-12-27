@@ -15,10 +15,6 @@ struct FilterMenu: View {
 }
 struct Discover: View {
   @Bindable var store: Store
-  @State var role = ""
-  @State var session = ""
-  @State var work = ""
-  @State var city = ""
   @State var pay = ""
   @State var fresh = ""
   @State var layout = "Split"
@@ -27,9 +23,10 @@ struct Discover: View {
   var body: some View {
     let all = store.db.openings
     let jobs = all.filter { j in
-      store.filter(j) && (role.isEmpty || Rules.category(j.title) == role)
-        && (session.isEmpty || session == j.session) && j.offers(work)
-        && (city.isEmpty || city == j.location)
+      store.filter(j) && (store.filters.role.isEmpty || Rules.category(j.title) == store.filters.role)
+        && (store.filters.session.isEmpty || store.filters.session == j.session)
+        && j.offers(store.filters.workType)
+        && (store.filters.location.isEmpty || store.filters.location == j.location)
         && (pay.isEmpty || (pay == "Undisclosed") == j.pay.contains("undisclosed"))
         && (fresh.isEmpty
           || Date().timeIntervalSince(j.opened ?? j.seen) < Double(
@@ -67,12 +64,12 @@ struct Discover: View {
       HStack {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack {
-            FilterMenu(name: "Role", options: Rules.categories.map(\.0), value: $role)
-            FilterMenu(name: "Session", options: Set(all.map(\.session)).sorted(), value: $session)
+            FilterMenu(name: "Role", options: Rules.categories.map(\.0), value: $store.filters.role)
+            FilterMenu(name: "Session", options: Set(all.map(\.session)).sorted(), value: $store.filters.session)
             FilterMenu(
               name: "Work type", options: ["Remote", "Hybrid", "Onsite"],
-              value: $work)
-            FilterMenu(name: "Location", options: Set(all.map(\.location)).sorted(), value: $city)
+              value: $store.filters.workType)
+            FilterMenu(name: "Location", options: Set(all.map(\.location)).sorted(), value: $store.filters.location)
             FilterMenu(name: "Pay", options: ["Disclosed", "Undisclosed"], value: $pay)
             FilterMenu(
               name: "Freshness", options: ["1 day", "3 days", "7 days", "14 days"], value: $fresh)
@@ -199,10 +196,7 @@ struct Discover: View {
               : store.db.lastReport)
         } actions: {
           Button("Reset filters") {
-            role = ""
-            session = ""
-            work = ""
-            city = ""
+            store.filters = JobPreferences()
             pay = ""
             fresh = ""
             store.search = ""

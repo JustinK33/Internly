@@ -197,6 +197,7 @@ struct Root: View {
       } message: {
         Text(store.error)
       }
+      .onChange(of: store.profile) { store.saveProfile() }
       .onAppear { store.start() }
   }
 }

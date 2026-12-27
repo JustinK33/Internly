@@ -22,6 +22,8 @@ enum Panel: Identifiable {
 @MainActor @Observable final class Store {
   var db = Library()
   var profile = Profile()
+  var profilePage = ProfilePage.profile
+  var filters = JobPreferences()  // the Discover menus
   private var canWriteProfile = true
   var tab = Tab.overview
   var search = ""
