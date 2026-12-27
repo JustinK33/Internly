@@ -100,7 +100,7 @@ The app is signed ad hoc for local use and has not been notarized.
 
 ```bash
 ./Scripts/test.sh
-cd services/scraper && python3.13 -m venv .venv && .venv/bin/pip install -e ".[dev]" && .venv/bin/pytest
+cd services/scraper && python3.13 -m venv .venv && .venv/bin/pip install -e ../common -e ".[dev]" && .venv/bin/pytest
 ./Scripts/app-e2e.sh
 ```
 

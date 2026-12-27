@@ -15,7 +15,7 @@ Use Python 3.13.
 ```bash
 cd services/scraper
 python3.13 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+.venv/bin/pip install -e ../common -e ".[dev]"
 ```
 
 ## Inside the app

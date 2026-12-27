@@ -1,6 +1,5 @@
 import asyncio
 import contextlib
-import hmac
 import logging
 import socket
 import time
@@ -11,8 +10,8 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 import httpx2 as httpx
-from fastapi import Body, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi import Body, FastAPI, HTTPException, Query
+from internly_common.auth import require_token
 
 from scraper import __version__, runner, scheduler
 from scraper.ats import parse_board
@@ -250,18 +249,7 @@ def create_app(
     app = FastAPI(title="Internly scraper", version=__version__, lifespan=lifespan)
 
     if token:
-        wanted = f"Bearer {token}".encode()
-
-        @app.middleware("http")
-        async def require_token(request: Request, call_next: Callable[..., Awaitable[Response]]):  # type: ignore[no-untyped-def]
-            given = request.headers.get("authorization", "").encode()
-            if not hmac.compare_digest(given, wanted):
-                return JSONResponse(
-                    {"detail": "unauthorized"},
-                    status_code=401,
-                    headers={"WWW-Authenticate": "Bearer"},
-                )
-            return await call_next(request)
+        require_token(app, token)
 
     @app.get("/v1/health")
     def health() -> Health:

@@ -20,6 +20,7 @@ site="$lib/site-packages"
 # The service's packages, exactly as pinned and hash-checked, then the service itself.
 "$python" -m pip install --quiet --no-deps --no-compile --disable-pip-version-check \
     --require-hashes -r "$root/services/scraper/requirements.lock"
+cp -R "$root/services/common/src/internly_common" "$site/internly_common"
 cp -R "$root/services/scraper/src/scraper" "$site/scraper"
 
 # Leave out what the service never uses.

@@ -24,12 +24,17 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "B"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["scraper"]
+known-third-party = ["internly_common"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]  # long fixture lines read better unwrapped
 
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
+mypy_path = "src:../common/src"
 files = ["src", "tests"]
 
 [tool.pytest.ini_options]

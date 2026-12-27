@@ -40,6 +40,7 @@ for name in "${services[@]}"; do
         # shellcheck disable=SC2086
         "$venv/bin/pytest" -q -p no:cacheprovider ${PYTEST_ARGS:-}
         "$venv/bin/ruff" check --quiet .
+        "$venv/bin/ruff" format --check --quiet .
         "$venv/bin/mypy"
     )
 done
