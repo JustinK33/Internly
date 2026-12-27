@@ -91,6 +91,19 @@ gone() { ! alive "$svc"; }
 wait_for 4 "the service outlived the app" gone
 ok "service gone within 4 seconds"
 
+echo "== the other services start from the bundle and leave with their parent"
+python="$app/Contents/Resources/service/python/bin/python3.13"
+for name in ats apply; do
+    # A pipe that stays open for 3 seconds, then closes, which is what the app quitting does.
+    ready="$( (python3 -c 'print("t" * 43, flush=True); import time; time.sleep(3)') \
+        | env -i HOME="$scratch" APPLY_DB="$data/e2e-apply.db" "$python" -B -I -m "$name.serve" \
+            2>"$scratch/$name.log" | head -1)"
+    case "$ready" in *'"event": "ready"'*) ;; *) cat "$scratch/$name.log" >&2; fail "$name did not start" ;; esac
+    sleep 1
+    [ -z "$(pgrep -f "$python -B -I -m $name.serve" || true)" ] || fail "$name outlived its parent"
+    ok "$name starts and leaves"
+done
+
 echo "== the signed bundle is intact"
 codesign --verify --deep --strict "$app" 2> "$scratch/codesign.log" || { cat "$scratch/codesign.log" >&2; fail "signature broken by running"; }
 ok "signature valid after running"
