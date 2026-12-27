@@ -39,14 +39,19 @@ extension Store {
       if job.needsCheck, !(await Scanner.verify(job)) {
         throw ServiceError.failed("The posting could not be verified. Refresh and try again.")
       }
+      await loadDescription(job)  // which resume to send depends on it
+      var resume = profile.defaultDocument(.resume)
       var score: Int?
       let about = descriptions[job.id] ?? job.details
-      if let resume = profile.defaultDocument(.resume), !about.clean.isEmpty {
-        score = try? await self.score(resume, against: about).score
+      if !about.clean.isEmpty, let top = try? await rankResumes(against: about).first,
+        top.result.score != nil
+      {
+        resume = top.resume
+        score = top.result.score
       }
       let client = try await applyClient()
       let request = try ApplyRequest(
-        job: job, profile: profile, root: DataFolder.root, score: score)
+        job: job, profile: profile, root: DataFolder.root, resume: resume, score: score)
       await follow(try await client.startApplication(request), job: job, client: client)
     } catch ServiceError.failed(let why) {
       runs[job.id] = ApplyRun(id: "", status: "failed", message: why)

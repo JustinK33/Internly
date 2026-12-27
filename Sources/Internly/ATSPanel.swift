@@ -4,13 +4,14 @@ import SwiftUI
 struct ATSPanel: View {
   @Bindable var store: Store
   var job: Job
-  @State private var result: ATSResult?
+  @State private var scored = [ScoredResume]()  // best first
   @State private var failure = ""
   @State private var loading = false
   @State private var draft = ""
   @State private var attempt = 0
 
-  private var resume: Document? { store.profile.defaultDocument(.resume) }
+  private var resumes: [Document] { store.profile.documents.filter { $0.kind == .resume } }
+  private var result: ATSResult? { scored.first?.result }
   private var description: String { store.descriptions[job.id] ?? job.details }
 
   var body: some View {
@@ -18,20 +19,20 @@ struct ATSPanel: View {
       HStack {
         Text("Resume score").font(.title2.bold()).accessibilityAddTraits(.isHeader)
         Spacer()
-        if let resume {
+        if let resume = scored.first?.resume {
           Text(resume.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
       }
       content
     }
     .frame(maxWidth: .infinity, alignment: .leading).box(20)
-    .task(id: "\(resume?.id.uuidString ?? "")|\(description.hashValue)|\(attempt)") {
+    .task(id: "\(choiceID)|\(description.hashValue)|\(attempt)") {
       await load()
     }
   }
 
   @ViewBuilder private var content: some View {
-    if resume == nil {
+    if resumes.isEmpty {
       Text("Add a resume to see how well it matches.").foregroundStyle(.secondary)
       Button("Add a resume") {
         store.profilePage = .profile
@@ -58,10 +59,33 @@ struct ATSPanel: View {
       } else {
         Text(result.reason).foregroundStyle(.secondary)
       }
+      others
       keywords(result)
       fixes(result)
       Text("An estimate made on this Mac. It is not the employer's own score.")
         .font(.caption).foregroundStyle(.secondary)
+    }
+  }
+
+  private var choiceID: String {
+    let ids = resumes.map(\.id.uuidString).joined()
+    let preferred = store.profile.defaultDocument(.resume)?.id.uuidString ?? ""
+    return "\(ids)|\(preferred)|\(store.profile.autofill.bestResume)"
+  }
+
+  @ViewBuilder private var others: some View {
+    if scored.count > 1 {
+      VStack(alignment: .leading, spacing: 4) {
+        ForEach(scored.indices, id: \.self) { i in
+          let entry = scored[i]
+          HStack {
+            Text(entry.resume.name).lineLimit(1)
+            if i == 0 { Chip(text: "Auto fill sends this one") }
+            Spacer()
+            Text(entry.result.score.map(String.init) ?? "Not scored").monospacedDigit()
+          }.font(.callout)
+        }
+      }
     }
   }
 
@@ -133,15 +157,15 @@ struct ATSPanel: View {
 
   private func load() async {
     failure = ""
-    result = nil
-    guard let resume, !description.clean.isEmpty else { return }
+    scored = []
+    guard !resumes.isEmpty, !description.clean.isEmpty else { return }
     loading = true
     defer { loading = false }
     do {
-      let found = try await store.score(resume, against: description)
+      let found = try await store.rankResumes(against: description)
       try Task.checkCancellation()
-      result = found
-      store.profile.addEvidencedSkills(found.evidenced)
+      scored = found
+      store.profile.addEvidencedSkills(found.flatMap(\.result.evidenced))
     } catch is CancellationError {
     } catch ServiceError.failed(let why) {
       failure = why
@@ -178,6 +202,20 @@ extension Store {
 
   func awaitingDescription(_ job: Job) -> Bool {
     descriptions[job.id] == nil && missingDescriptions[job.id] == nil
+  }
+
+  // Every resume scored against the posting, best first. Only the default one when you
+  // chose not to pick by score.
+  func rankResumes(against description: String) async throws -> [ScoredResume] {
+    let preferred = profile.defaultDocument(.resume)
+    let all = profile.documents.filter { $0.kind == .resume }
+    let candidates = profile.autofill.bestResume ? all : [preferred].compactMap { $0 }
+    var scored = [ScoredResume]()
+    for resume in candidates {
+      let result = try await score(resume, against: description)
+      scored.append(ScoredResume(resume: resume, result: result))
+    }
+    return ScoredResume.ranked(scored, preferred: preferred?.id)
   }
 
   func score(_ resume: Document, against description: String) async throws -> ATSResult {

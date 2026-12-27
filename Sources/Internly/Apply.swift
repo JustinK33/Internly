@@ -45,9 +45,9 @@ struct ApplyRequest: Encodable {
   var settings: AutofillSettings
   var score: Int?
 
-  init(job: Job, profile: Profile, root: URL, score: Int?) throws {
-    func upload(_ kind: Document.Kind) throws -> Upload? {
-      guard let document = profile.defaultDocument(kind) else { return nil }
+  init(job: Job, profile: Profile, root: URL, resume: Document?, score: Int?) throws {
+    func upload(_ document: Document?) throws -> Upload? {
+      guard let document else { return nil }
       let data = try Data(contentsOf: root.appending(path: document.path))
       return Upload(filename: document.name, data: data.base64EncodedString())
     }
@@ -56,8 +56,8 @@ struct ApplyRequest: Encodable {
     self.profile = About(
       fields: profile.fields, experience: profile.experience, education: profile.education)
     answers = profile.answers.map { Learned(question: $0.question, answer: $0.answer) }
-    resume = try upload(.resume)
-    coverLetter = try upload(.coverLetter)
+    self.resume = try upload(resume)
+    coverLetter = try upload(profile.defaultDocument(.coverLetter))
     settings = profile.autofill
     self.score = score
   }

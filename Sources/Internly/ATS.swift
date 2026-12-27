@@ -48,6 +48,20 @@ extension ServiceClient {
   }
 }
 
+struct ScoredResume: Equatable {
+  var resume: Document
+  var result: ATSResult
+
+  // Best first. A tie goes to your default resume, one that cannot be scored goes last.
+  static func ranked(_ list: [ScoredResume], preferred: UUID?) -> [ScoredResume] {
+    list.sorted { a, b in
+      let first = a.result.score ?? -1
+      let second = b.result.score ?? -1
+      return first != second ? first > second : a.resume.id == preferred
+    }
+  }
+}
+
 extension Profile {
   // Everything you wrote about your work, as evidence for the skills a posting asks for.
   var experienceText: String {

@@ -52,7 +52,8 @@ func verifyApplyWire() throws {
   var job = Job(company: "Acme", title: "Intern", link: "https://jobs.lever.co/acme/abc")
   job.pay = "$40/hr"
   let body = try JSONEncoder().encode(
-    ApplyRequest(job: job, profile: profile, root: root, score: 80))
+    ApplyRequest(
+      job: job, profile: profile, root: root, resume: profile.defaultDocument(.resume), score: 80))
   let json = try JSONSerialization.jsonObject(with: body) as! [String: Any]
   precondition((json["resume"] as? [String: String])?["data"] == "cGRm")
   precondition(json["coverLetter"] == nil && json["score"] as? Int == 80)

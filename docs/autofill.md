@@ -8,7 +8,11 @@ Profile strength counts what forms usually need, and never counts demographics.
 
 ## Resume score
 
-Each opening in Discover shows a score out of 100 for your default resume: keywords 60, formatting 25 and writing 15.
+Each opening in Discover scores every resume you added out of 100: keywords 60, formatting 25 and writing 15.
+The highest one is shown in full, and auto fill sends it.
+A tie goes to your default resume, which is also used when a job has no description.
+You can turn this off under Profile, Autofill.
+The file name is sent to the employer with the file.
 It is an estimate made on this Mac by fixed rules, not the employer's score.
 Keywords come from a list of known skills, so an unusual skill can be missed.
 Skills that the posting asks for and your resume or experience shows are added to your profile.
@@ -20,7 +24,7 @@ Many sites publish it and some do not, in which case you can paste it.
 ## Auto fill
 
 The Auto fill button shows for Greenhouse, Lever and Ashby postings.
-It opens Google Chrome, which must be installed, attaches your resume and fills what it can.
+It opens Google Chrome, which must be installed, attaches the best scoring resume and fills what it can.
 By default it then stops, and you check the form and press Submit.
 
 It answers from your profile first, then from answers you saved, and otherwise leaves the question to you.

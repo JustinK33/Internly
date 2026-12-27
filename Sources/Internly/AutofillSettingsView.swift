@@ -58,7 +58,10 @@ struct AutofillSettingsView: View {
       choice(
         "Cover letter", s.coverLetter,
         [("required", "Only when required"), ("always", "Whenever possible"), ("never", "Never")])
-      note("Your default resume is used. Targets and lowest pay are set under Job preferences.")
+      Toggle("Send the resume that scores highest for each job", isOn: s.bestResume)
+      note(
+        "When off, or when a job has no description, your default resume is sent. Targets and lowest pay are set under Job preferences."
+      )
     }
     Card(title: "Browser") {
       Stepper(

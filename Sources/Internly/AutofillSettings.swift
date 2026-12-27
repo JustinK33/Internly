@@ -22,6 +22,7 @@ struct AutofillSettings: Codable, Equatable {
   var salaryRange = "midpoint"  // low, midpoint, high
   var salaryNoRange = "target"  // target, ask
   var belowMinimum = "pause"  // pause, minimum
+  var bestResume = true  // send the resume that scores highest for the job
   var coverLetter = "required"  // required, always, never
   var waitMinutes = 30
   var keepBrowserOpen = true
@@ -58,6 +59,7 @@ struct AutofillSettings: Codable, Equatable {
     salaryRange = try c.value(.salaryRange, salaryRange)
     salaryNoRange = try c.value(.salaryNoRange, salaryNoRange)
     belowMinimum = try c.value(.belowMinimum, belowMinimum)
+    bestResume = try c.value(.bestResume, bestResume)
     coverLetter = try c.value(.coverLetter, coverLetter)
     waitMinutes = try c.value(.waitMinutes, waitMinutes)
     keepBrowserOpen = try c.value(.keepBrowserOpen, keepBrowserOpen)
