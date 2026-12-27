@@ -38,7 +38,7 @@ struct AutofillPanel: View {
           VStack(alignment: .leading, spacing: 6) {
             ForEach(filled.indices, id: \.self) { i in
               HStack(alignment: .firstTextBaseline) {
-                Text(filled[i].label).foregroundStyle(.secondary)
+                Text(filled[i].label).foregroundStyle(.secondary).lineLimit(2)
                 Spacer(minLength: 12)
                 Text(filled[i].value).lineLimit(2).multilineTextAlignment(.trailing)
               }.font(.callout)
@@ -76,7 +76,10 @@ struct AutofillPanel: View {
   ) -> some View {
     if !fields.isEmpty && !run.isFinished {
       Text(title).font(.headline)
-      ForEach(fields.indices, id: \.self) { Text("• " + text(fields[$0])).font(.callout) }
+      ForEach(fields.indices, id: \.self) { i in
+        // A consent question can be a page of legal text, the form itself has all of it.
+        Text("• " + text(fields[i])).font(.callout).lineLimit(2).help(text(fields[i]))
+      }
     }
   }
 
