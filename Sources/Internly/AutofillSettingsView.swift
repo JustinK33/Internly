@@ -64,9 +64,10 @@ struct AutofillSettingsView: View {
       Stepper(
         "Wait up to \(store.profile.autofill.waitMinutes) minutes for me", value: s.waitMinutes,
         in: 5...120, step: 5)
-      Toggle("Keep the browser open after filling", isOn: s.keepBrowserOpen)
+      Toggle("Keep the tab open after it is submitted", isOn: s.keepBrowserOpen)
       Toggle("Keep site cookies between runs", isOn: s.keepCookies)
-      Button("Clear cookies") { store.clearBrowserData() }
+      Button("Clear cookies") { Task { await store.clearBrowserData() } }
+        .disabled(store.runs.values.contains { !$0.isFinished })
     }
     Card(title: "After applying") {
       Toggle("Refuse a job I already applied to", isOn: s.blockDuplicates)
@@ -78,6 +79,9 @@ struct AutofillSettingsView: View {
         in: 30...365, step: 30
       )
       .disabled(!store.profile.autofill.keepRecords)
+      Button("Show the records") {
+        NSWorkspace.shared.activateFileViewerSelecting([SentRecord.file(in: DataFolder.root)])
+      }.disabled(!FileManager.default.fileExists(atPath: SentRecord.file(in: DataFolder.root).path))
     }
     Card(title: "Always true") {
       note(

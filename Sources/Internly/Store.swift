@@ -39,6 +39,8 @@ enum Panel: Identifiable {
   var importEvent: String?
   let service = ServiceProcess.scraper()
   let ats = ServiceProcess.bundled("ats")  // started the first time a score is wanted
+  let applying = Store.applyService()  // started the first time you auto fill
+  var runs = [UUID: ApplyRun]()  // auto fill, by opening
   var descriptions = [UUID: String]()  // fetched from the posting's page, or pasted
   var missingDescriptions = [UUID: String]()  // why one could not be fetched
   var serviceNote = ""
@@ -54,10 +56,11 @@ enum Panel: Identifiable {
     // The service leaves by itself when this process ends, this only makes it quicker.
     NotificationCenter.default.addObserver(
       forName: NSApplication.willTerminateNotification, object: nil, queue: .main
-    ) { [service, ats] _ in
+    ) { [service, ats, applying] _ in
       MainActor.assumeIsolated {
         service.shutdownNow()
         ats.shutdownNow()
+        applying.shutdownNow()
       }
     }
     file = DataFolder.root.appending(path: "state.json")
@@ -83,7 +86,8 @@ enum Panel: Identifiable {
     do { try profile.save(to: DataFolder.root) } catch { self.error = error.localizedDescription }
   }
   // The cookies auto fill keeps between runs, in the browser profile the apply service uses.
-  func clearBrowserData() {
+  func clearBrowserData() async {
+    await applying.stop()  // Chrome holds the files while it runs
     let folder = DataFolder.root.appending(path: "apply-browser")
     do {
       if FileManager.default.fileExists(atPath: folder.path) {
