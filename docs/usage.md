@@ -6,6 +6,7 @@ The details behind the root README: how openings are chosen, what the import acc
 
 Open Discover to filter by role, location, work type, pay, session, and freshness.
 Apply opens the employer's application in your browser.
+For filling it in for you, and for resume scores, see [auto fill](autofill.md).
 After you submit, choose Mark applied or wait for a matched confirmation email.
 Matched applications disappear from Discover and remain in Applications.
 A posting that does not say how the work is done shows "Onsite, Hybrid, Remote" and matches every work type filter.

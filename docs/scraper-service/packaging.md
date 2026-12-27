@@ -1,6 +1,7 @@
 # Packaging and lifecycle
 
-How the scraper service ships inside `Internly.app` and how the app runs it.
+How the Python services ship inside `Internly.app` and how the app runs them.
+The `ats` and `apply` services use the same interpreter and launch rules as the scraper, through `services/common`, and start the first time they are needed.
 Decided on 2026-12-17: bundled and on by default, this Mac only, alive only while Internly runs.
 
 ## What is in the app
@@ -8,7 +9,7 @@ Decided on 2026-12-17: bundled and on by default, this Mac only, alive only whil
 `Contents/Resources/service/python` holds a relocatable CPython 3.13 from python-build-standalone, plus the locked packages and the `scraper` package.
 The release, asset name and SHA-256 are pinned in `Scripts/service-runtime.env`.
 `services/scraper/requirements.lock` pins every package with hashes, and `Scripts/lock-service.sh` regenerates it.
-The bundle adds about 74 MB.
+The bundle adds about 240 MB, most of it Playwright's browser driver. It was about 74 MB with the scraper alone.
 It starts healthy in about 0.25 seconds and idles at about 64 MB.
 
 ## Building

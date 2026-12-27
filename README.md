@@ -12,9 +12,11 @@ See the [overview](design/Overview.png) and [application board](design/Applicati
 
 Discover lists US internships and co-ops from the public Simplify internship list and from a short list of 40 employer boards (Greenhouse, Lever and Ashby) that have produced openings, for every term that has not started yet, off-season ones included.
 You apply in your browser, then choose Mark applied or let a matched confirmation email move the application for you.
+For Greenhouse, Lever and Ashby postings, Auto fill fills the form in Chrome from your profile and waits for you to press Submit.
+Each opening also gets an estimated resume score.
 Applications keeps each application's own path through stages, so one can skip the OA and another can have three interview rounds, and Analytics shows how they all flowed.
 
-The scraping lives in a Python service that sits inside the app bundle, so no Python install is needed.
+Scraping, scoring and auto fill are three Python services inside the app bundle, so no Python install is needed.
 The app starts it on a random local port, talks to it with a per-launch token, and stops it when the app quits.
 If the service cannot start, the app falls back to its older built-in scanner and says why on the openings line.
 
@@ -29,6 +31,7 @@ See [usage](docs/usage.md) for the eligibility rules, the import format, logos, 
 - Python 3.13 with FastAPI, uvicorn, httpx2 and pydantic, from a hash-locked `requirements.lock`
 - SQLite in WAL mode for the service's store
 - python-build-standalone 3.13, bundled and signed inside `Internly.app`
+- Playwright driving your installed Google Chrome, and pypdf for reading resumes
 - pytest, ruff and mypy in strict mode for the service, and standalone Swift check programs for the app
 
 ## Architecture
@@ -46,6 +49,9 @@ flowchart LR
     Runner -->|"apply postings"| Store["store.py, SQLite"]
     Simplify -->|"apply postings"| Store
     API -->|"read postings"| Store
+    App -->|"resume and description"| ATS2["ats service"]
+    App -->|"profile, resume, job"| Apply["apply service"]
+    Apply -->|"Playwright"| Chrome["visible Chrome"]
     App -->|"company names, domains"| Logos["Logos.swift, Clearbit and Google"]
 ```
 
@@ -71,6 +77,7 @@ The app applies the same gate when it merges postings.
 ## Documentation
 
 - [docs/usage.md](docs/usage.md): eligibility rules, the Simplify list, import format, logos, privacy.
+- [docs/autofill.md](docs/autofill.md): the profile, resume scores and auto fill.
 - [docs/scraper-service/architecture.md](docs/scraper-service/architecture.md): the service design, job schema, and reliability rules.
 - [docs/scraper-service/packaging.md](docs/scraper-service/packaging.md): how Python is bundled, signed, started and stopped.
 - [docs/scraper-service/roadmap.md](docs/scraper-service/roadmap.md): the phases, what is done, and what comes next.
@@ -100,7 +107,7 @@ The app is signed ad hoc for local use and has not been notarized.
 
 ```bash
 ./Scripts/test.sh
-cd services/scraper && python3.13 -m venv .venv && .venv/bin/pip install -e ../common -e ".[dev]" && .venv/bin/pytest
+./Scripts/pytest.sh
 ./Scripts/app-e2e.sh
 ```
 
