@@ -1,0 +1,40 @@
+[project]
+name = "internly-apply"
+version = "0.1.0"
+description = "Fills job application forms in a visible browser and, only when allowed, submits them."
+requires-python = ">=3.13"
+dependencies = ["fastapi>=0.115", "uvicorn>=0.32", "playwright>=1.50"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "httpx2"]
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+apply = ["scan.js"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apply"]
+known-third-party = ["internly_common"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src:../common/src"
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: opens real postings, fills fake data, sends nothing (opt in with -m live)"]
+addopts = "-m 'not live'"

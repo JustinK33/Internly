@@ -1,0 +1,163 @@
+import pytest
+from factory import FIELDS, request
+
+from apply.answers import Question, choose, resolve
+from apply.salary import hourly_range
+
+
+def value(label: str, kind: str = "text", **kwargs: object) -> str | None:
+    return resolve(Question(label, kind), request(**kwargs)).value  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "label,expected",
+    [
+        ("First Name*", "Sam"),
+        ("Legal Last Name", "Example"),
+        ("Full name✱", "Sam Example"),
+        ("Email", "sam@example.com"),
+        ("Phone ✱", "+15550100"),
+        ("LinkedIn Profile", "https://linkedin.com/in/sam-example"),
+        ("School", "State University"),
+        ("Expected graduation date", "May 2028"),
+        ("Current company", "Initech"),
+        ("City", "Springfield"),
+        ("State", "IL"),
+        ("Country", "United States"),
+        ("Current location", "Springfield, IL, USA"),
+    ],
+)
+def test_profile_questions(label: str, expected: str) -> None:
+    assert value(label) == expected
+
+
+@pytest.mark.parametrize(
+    "label,expected",
+    [
+        ("Are you legally authorized to work in the United States?", "Yes"),
+        ("Are you eligible to work in the US?", "Yes"),
+        ("Will you now or in the future require visa sponsorship?", "No"),
+        ("Do you require sponsorship for employment?", "No"),
+        ("Are you authorized to work in the US without sponsorship?", "Yes"),
+        ("Can you work here without the need for visa sponsorship?", "Yes"),
+        ("Are you authorized to work in Canada?", None),
+        ("Are you authorized to work in Germany?", None),
+        ("Are you not authorized to work in the US?", None),
+        ("Do you require sponsorship to work in the United Kingdom?", None),
+    ],
+)
+def test_work_authorization_comes_only_from_what_you_set(label: str, expected: str | None) -> None:
+    assert value(label, "yesno") == expected
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Are you legally authorized to work in the United States?",
+        "Will you require sponsorship?",
+        "Gender",
+        "Race / Ethnicity",
+        "Veteran status",
+        "Disability status",
+    ],
+)
+def test_a_blank_sensitive_field_stays_unknown(label: str) -> None:
+    assert value(label, "select", fields={"firstName": "Sam"}) is None
+
+
+@pytest.mark.parametrize(
+    "label,kind",
+    [
+        ("I certify that the information above is true", "checkbox"),
+        ("Signature", "text"),
+        ("I consent to the privacy policy", "radio"),
+        ("I agree to receive text messages", "checkbox"),
+        ("Acknowledgement of our arbitration agreement", "select"),
+        ("Subscribe me to news", "checkbox"),
+    ],
+)
+def test_consent_is_never_given(label: str, kind: str) -> None:
+    result = resolve(Question(label, kind), request(answers=[(label, "Yes")]))
+    assert result.value is None and result.never
+
+
+def test_demographic_modes() -> None:
+    assert value("Gender", "select") == "Male"
+    assert value("Gender", "select", demographics="decline") == "Decline to answer"
+    assert value("Gender", "select", demographics="blank") is None
+    assert value("Are you Hispanic or Latino?", "select") is None  # not inferred from ethnicity
+
+
+def test_saved_answers_and_essays() -> None:
+    saved = [("Why do you want to work here?", "Because.")]
+    assert value("Why do you want to work here?", "textarea", answers=saved) is None
+    assert value("Why do you want to work here?", "textarea", answers=saved, essays="saved") == (
+        "Because."
+    )
+    assert value("why do you WANT to work here", "text", answers=saved) == "Because."
+    assert value("Favourite color?") is None
+
+
+def test_settings_answer_the_questions_they_cover() -> None:
+    assert value("How did you hear about us?", "select") is None
+    assert value("How did you hear about us?", "select", heardFrom="LinkedIn") == "LinkedIn"
+    assert value("Have you previously worked at Acme?", "yesno") is None
+    assert value("Have you previously worked at Acme?", "yesno", previousEmployee="no") == "No"
+
+
+@pytest.mark.parametrize(
+    "pay,expected",
+    [
+        ("$40-$50/hr", (40, 50)),
+        ("$45 - 55 per hour", (45, 55)),
+        ("$8,000/month", (46.15, 46.15)),
+        ("$104k - $124k a year", (50, 59.62)),
+        ("Paid - amount undisclosed", None),
+        ("", None),
+    ],
+)
+def test_posted_pay_is_read_as_an_hourly_range(pay: str, expected: tuple[float, float]) -> None:
+    found = hourly_range(pay)
+    assert (found and tuple(round(x, 2) for x in found)) == expected
+
+
+PAY = FIELDS | {"hourlyPay": "30", "minHourly": "25", "yearlySalary": "70000"}
+
+
+@pytest.mark.parametrize(
+    "label,pay,settings,expected",
+    [
+        ("Desired hourly rate", "$40-$50/hr", {}, "45"),
+        ("Desired hourly rate", "$40-$50/hr", {"salaryRange": "low"}, "40"),
+        ("Desired hourly rate", "$40-$50/hr", {"salaryRange": "high"}, "50"),
+        ("Desired annual salary", "$40-$50/hr", {}, "93600"),
+        ("Desired hourly rate", "$20-$28/hr", {}, "25"),  # midpoint 24 is under the lowest
+        ("Desired hourly rate", "$18-$20/hr", {}, None),
+        ("Desired hourly rate", "$18-$20/hr", {"belowMinimum": "minimum"}, "25"),
+        ("Desired hourly rate", "", {}, "30"),
+        ("Salary expectations", "", {}, "70000"),
+        ("Desired hourly rate", "", {"salaryNoRange": "ask"}, None),
+    ],
+)
+def test_salary(label: str, pay: str, settings: dict[str, str], expected: str | None) -> None:
+    assert value(label, fields=PAY, pay=pay, **settings) == expected
+
+
+@pytest.mark.parametrize(
+    "wanted,options,expected",
+    [
+        ("Yes", ["Select...", "Yes, I am authorized", "No, I am not"], "Yes, I am authorized"),
+        ("No", ["Yes", "No, I do not have a disability", "I do not want to answer"], 1),
+        ("No", ["I am a veteran", "I am not a veteran", "Decline to self-identify"], 1),
+        ("Male", ["Female", "Male", "Decline to self-identify"], "Male"),
+        ("East Asian", ["White (Not Hispanic)", "Asian (Not Hispanic or Latino)"], 1),
+        ("Decline to answer", ["Male", "I don't wish to answer"], 1),
+        ("United States", ["United States +1", "United Kingdom +44"], "United States +1"),
+        ("Maybe", ["Yes", "No"], None),
+        ("Yes", ["Yes, full time", "Yes, part time"], None),
+    ],
+)
+def test_choose(wanted: str, options: list[str], expected: str | int | None) -> None:
+    if isinstance(expected, int):
+        expected = options[expected]
+    assert choose(wanted, options) == expected
