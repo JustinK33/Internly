@@ -1,5 +1,5 @@
 #!/bin/bash
-# Puts the scraper service, with its own Python, inside an Internly.app.
+# Puts the Python services, with their own Python, inside an Internly.app.
 # Usage: Scripts/bundle-service.sh <path to Internly.app>
 # Run by build.sh before the app is signed. Needs the network the first time, then uses a cache.
 set -euo pipefail
@@ -17,11 +17,18 @@ python="$dest/python/bin/python3.13"
 lib="$dest/python/lib/python3.13"
 site="$lib/site-packages"
 
-# The service's packages, exactly as pinned and hash-checked, then the service itself.
-"$python" -m pip install --quiet --no-deps --no-compile --disable-pip-version-check \
-    --require-hashes -r "$root/services/scraper/requirements.lock"
-cp -R "$root/services/common/src/internly_common" "$site/internly_common"
-cp -R "$root/services/scraper/src/scraper" "$site/scraper"
+# Each service's packages, exactly as pinned and hash-checked, then the services themselves.
+for dir in "$root"/services/*/; do
+    name="$(basename "$dir")"
+    if [ -f "$dir/requirements.lock" ]; then
+        "$python" -m pip install --quiet --no-deps --no-compile --disable-pip-version-check \
+            --require-hashes -r "$dir/requirements.lock"
+    fi
+    for package in "$dir"src/*/; do
+        case "$package" in *.egg-info/) continue ;; esac
+        cp -R "${package%/}" "$site/"
+    done
+done
 
 # Leave out what the service never uses.
 "$python" -m pip uninstall --quiet --yes pip setuptools 2>/dev/null || true
@@ -63,7 +70,7 @@ done < <(find "$dest" -type f -print0)
 [ "$bad" = 0 ] || { echo "The bundled Python is not self-contained." >&2; exit 1; }
 
 # The finished copy must start and import the service with nothing from this machine's environment.
-env -i "$python" -B -I -c "import scraper.serve, scraper.app, uvicorn, pydantic_core, httpx2" \
-    || { echo "The bundled Python cannot import the service." >&2; exit 1; }
+env -i "$python" -B -I -c "import scraper.serve, ats.serve, uvicorn, pydantic_core, httpx2, pypdf" \
+    || { echo "The bundled Python cannot import the services." >&2; exit 1; }
 
 echo "Bundled the service: $(du -sh "$dest" | cut -f1)"
