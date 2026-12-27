@@ -37,7 +37,7 @@ struct Document: Codable, Equatable, Identifiable {
   var name: String { (path as NSString).lastPathComponent }
 }
 // What you are looking for. Each one is a Discover filter, empty meaning any.
-struct Preferences_: Codable, Equatable {
+struct JobPreferences: Codable, Equatable {
   var role = "", session = "", workType = "", location = ""
 }
 struct ProfileField: Identifiable {
@@ -110,7 +110,7 @@ struct Profile: Codable, Equatable {
   var links = [ProfileLink]()
   var answers = [Answer]()
   var documents = [Document]()
-  var preferences = Preferences_()
+  var preferences = JobPreferences()
   var autofill = AutofillSettings()
   var dismissedSkills = [String]()  // keywords you said you do not have
 
@@ -207,7 +207,7 @@ struct Profile: Codable, Equatable {
   mutating func addSkills(_ new: [String]) {
     var all = skillList
     var seen = Set(all.map { $0.lowercased() })
-    for skill in new where !skill.isEmpty && seen.insert(skill.lowercased()).inserted {
+    for skill in new.map(\.clean) where !skill.isEmpty && seen.insert(skill.lowercased()).inserted {
       all.append(skill)
     }
     skills = all.joined(separator: ", ")

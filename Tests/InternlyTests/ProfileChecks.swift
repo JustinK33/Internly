@@ -70,7 +70,7 @@ func verifyProfile() throws {
 
   // Skills: no duplicates by capitals, one can be removed
   profile.skills = "Swift, python"
-  profile.addSkills(["Python", "SQL", "", "SQL"])
+  profile.addSkills(["Python", " SQL", " ", " swift"])
   precondition(profile.skillList == ["Swift", "python", "SQL"])
   profile.removeSkill("python")
   precondition(profile.skills == "Swift, SQL")
