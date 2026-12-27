@@ -1,0 +1,18 @@
+{
+  "id": "0f6d1f7c2b9a4e1c9b2a3c4d5e6f7081",
+  "status": "needs_you",
+  "site": "lever",
+  "company": "Acme",
+  "title": "Software Engineer Intern",
+  "message": "Check the form in Chrome and press Submit.",
+  "fields": [
+    {"label": "Full name", "value": "Sam Example", "state": "filled", "required": true,
+     "source": "profile", "free_text": false},
+    {"label": "Why us?", "value": "", "state": "unknown", "required": true, "source": "",
+     "free_text": true}
+  ],
+  "blockers": ["Required and not filled: Why us?"],
+  "submitInSeconds": null,
+  "auto": false,
+  "learned": [{"question": "Why us?", "answer": "Because."}]
+}

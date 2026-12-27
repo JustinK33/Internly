@@ -1,0 +1,374 @@
+{
+  "$defs": {
+    "Answer": {
+      "properties": {
+        "question": {
+          "maxLength": 2000,
+          "title": "Question",
+          "type": "string"
+        },
+        "answer": {
+          "maxLength": 20000,
+          "title": "Answer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "answer"
+      ],
+      "title": "Answer",
+      "type": "object"
+    },
+    "Job": {
+      "properties": {
+        "url": {
+          "maxLength": 2000,
+          "title": "Url",
+          "type": "string"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
+          "type": "string"
+        },
+        "company": {
+          "default": "",
+          "title": "Company",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        },
+        "pay": {
+          "default": "",
+          "title": "Pay",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "Job",
+      "type": "object"
+    },
+    "Profile": {
+      "description": "The parts of the app's profile a form can ask for. Others are ignored.",
+      "properties": {
+        "fields": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Fields",
+          "type": "object"
+        },
+        "experience": {
+          "default": [],
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Experience",
+          "type": "array"
+        },
+        "education": {
+          "default": [],
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Education",
+          "type": "array"
+        }
+      },
+      "title": "Profile",
+      "type": "object"
+    },
+    "Settings": {
+      "description": "The app's AutofillSettings, with the same careful defaults.",
+      "properties": {
+        "mode": {
+          "default": "review",
+          "enum": [
+            "review",
+            "submit"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "paused": {
+          "default": false,
+          "title": "Paused",
+          "type": "boolean"
+        },
+        "submitSites": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Submitsites",
+          "type": "array"
+        },
+        "unlockedSites": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Unlockedsites",
+          "type": "array"
+        },
+        "countdown": {
+          "default": 10,
+          "maximum": 600,
+          "minimum": 0,
+          "title": "Countdown",
+          "type": "integer"
+        },
+        "dailyLimit": {
+          "default": 5,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Dailylimit",
+          "type": "integer"
+        },
+        "holdGenerated": {
+          "default": true,
+          "title": "Holdgenerated",
+          "type": "boolean"
+        },
+        "minScore": {
+          "default": 60,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Minscore",
+          "type": "integer"
+        },
+        "unknownRequired": {
+          "default": "ask",
+          "enum": [
+            "ask",
+            "cancel"
+          ],
+          "title": "Unknownrequired",
+          "type": "string"
+        },
+        "unknownOptional": {
+          "default": "blank",
+          "enum": [
+            "blank",
+            "ask"
+          ],
+          "title": "Unknownoptional",
+          "type": "string"
+        },
+        "essays": {
+          "default": "leave",
+          "enum": [
+            "leave",
+            "saved"
+          ],
+          "title": "Essays",
+          "type": "string"
+        },
+        "demographics": {
+          "default": "mine",
+          "enum": [
+            "mine",
+            "decline",
+            "blank"
+          ],
+          "title": "Demographics",
+          "type": "string"
+        },
+        "replacePrefill": {
+          "default": true,
+          "title": "Replaceprefill",
+          "type": "boolean"
+        },
+        "heardFrom": {
+          "default": "",
+          "title": "Heardfrom",
+          "type": "string"
+        },
+        "previousEmployee": {
+          "default": "ask",
+          "enum": [
+            "ask",
+            "no"
+          ],
+          "title": "Previousemployee",
+          "type": "string"
+        },
+        "salaryRange": {
+          "default": "midpoint",
+          "enum": [
+            "low",
+            "midpoint",
+            "high"
+          ],
+          "title": "Salaryrange",
+          "type": "string"
+        },
+        "salaryNoRange": {
+          "default": "target",
+          "enum": [
+            "target",
+            "ask"
+          ],
+          "title": "Salarynorange",
+          "type": "string"
+        },
+        "belowMinimum": {
+          "default": "pause",
+          "enum": [
+            "pause",
+            "minimum"
+          ],
+          "title": "Belowminimum",
+          "type": "string"
+        },
+        "coverLetter": {
+          "default": "required",
+          "enum": [
+            "required",
+            "always",
+            "never"
+          ],
+          "title": "Coverletter",
+          "type": "string"
+        },
+        "waitMinutes": {
+          "default": 30,
+          "maximum": 240,
+          "minimum": 1,
+          "title": "Waitminutes",
+          "type": "integer"
+        },
+        "keepBrowserOpen": {
+          "default": true,
+          "title": "Keepbrowseropen",
+          "type": "boolean"
+        },
+        "keepCookies": {
+          "default": true,
+          "title": "Keepcookies",
+          "type": "boolean"
+        }
+      },
+      "title": "Settings",
+      "type": "object"
+    },
+    "Upload": {
+      "properties": {
+        "filename": {
+          "maxLength": 300,
+          "title": "Filename",
+          "type": "string"
+        },
+        "data": {
+          "format": "base64",
+          "maxLength": 8388608,
+          "title": "Data",
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "data"
+      ],
+      "title": "Upload",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "job": {
+      "$ref": "#/$defs/Job"
+    },
+    "profile": {
+      "$ref": "#/$defs/Profile"
+    },
+    "answers": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Answer"
+      },
+      "title": "Answers",
+      "type": "array"
+    },
+    "resume": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Upload"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "coverLetter": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Upload"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "settings": {
+      "$ref": "#/$defs/Settings",
+      "default": {
+        "mode": "review",
+        "paused": false,
+        "submitSites": [],
+        "unlockedSites": [],
+        "countdown": 10,
+        "dailyLimit": 5,
+        "holdGenerated": true,
+        "minScore": 60,
+        "unknownRequired": "ask",
+        "unknownOptional": "blank",
+        "essays": "leave",
+        "demographics": "mine",
+        "replacePrefill": true,
+        "heardFrom": "",
+        "previousEmployee": "ask",
+        "salaryRange": "midpoint",
+        "salaryNoRange": "target",
+        "belowMinimum": "pause",
+        "coverLetter": "required",
+        "waitMinutes": 30,
+        "keepBrowserOpen": true,
+        "keepCookies": true
+      }
+    },
+    "score": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Score"
+    }
+  },
+  "required": [
+    "job",
+    "profile"
+  ],
+  "title": "ApplyRequest",
+  "type": "object"
+}
