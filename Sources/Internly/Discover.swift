@@ -256,6 +256,7 @@ struct JobDetails: View {
           "The listing was already open on this date according to the Simplify archive. Its exact opening date is unknown."
         ).font(.callout).foregroundStyle(.secondary)
       }
+      ATSPanel(store: store, job: job)
       Text("About the role").font(.title2.bold())
       Text(job.details).lineSpacing(4).textSelection(.enabled)
     }.frame(maxWidth: .infinity, alignment: .leading)

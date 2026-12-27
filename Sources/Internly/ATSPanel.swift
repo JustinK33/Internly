@@ -1,0 +1,163 @@
+import SwiftUI
+
+// The resume score of one opening, in the Discover detail pane.
+struct ATSPanel: View {
+  @Bindable var store: Store
+  var job: Job
+  @State private var result: ATSResult?
+  @State private var failure = ""
+  @State private var loading = false
+  @State private var draft = ""
+  @State private var attempt = 0
+
+  private var resume: Document? { store.profile.defaultDocument(.resume) }
+  private var description: String { store.pastedDescriptions[job.id] ?? job.details }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack {
+        Text("Resume score").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+        Spacer()
+        if let resume {
+          Text(resume.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+      }
+      content
+    }
+    .frame(maxWidth: .infinity, alignment: .leading).box(20)
+    .task(id: "\(resume?.id.uuidString ?? "")|\(description.hashValue)|\(attempt)") {
+      await load()
+    }
+  }
+
+  @ViewBuilder private var content: some View {
+    if resume == nil {
+      Text("Add a resume to see how well it matches.").foregroundStyle(.secondary)
+      Button("Add a resume") {
+        store.profilePage = .profile
+        store.go(.profile)
+      }
+    } else if description.clean.isEmpty {
+      Text("This opening has no description. Paste it to score against it.")
+        .foregroundStyle(.secondary)
+      TextEditor(text: $draft).font(.body).frame(height: 100).scrollContentBackground(.hidden)
+        .padding(6).background(Color.base, in: RoundedRectangle(cornerRadius: 6))
+        .accessibilityLabel("Job description")
+      Button("Score") { store.pastedDescriptions[job.id] = draft }.disabled(draft.clean.isEmpty)
+    } else if loading {
+      ProgressView().controlSize(.small)
+    } else if !failure.isEmpty {
+      Text("Scoring is unavailable. " + failure).foregroundStyle(.orange)
+      Button("Retry") { attempt += 1 }
+    } else if let result {
+      if let score = result.score {
+        summary(result, score)
+      } else {
+        Text(result.reason).foregroundStyle(.secondary)
+      }
+      keywords(result)
+      fixes(result)
+      Text("An estimate made on this Mac. It is not the employer's own score.")
+        .font(.caption).foregroundStyle(.secondary)
+    }
+  }
+
+  private func summary(_ result: ATSResult, _ score: Int) -> some View {
+    HStack(spacing: 18) {
+      ZStack {
+        Circle().stroke(Color.rim, lineWidth: 7)
+        Circle().trim(from: 0, to: Double(score) / 100)
+          .stroke(color(score), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+          .rotationEffect(.degrees(-90))
+        Text("\(score)").font(.title2.bold())
+      }.frame(width: 68, height: 68)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(result.grade).font(.headline)
+        parts(result).font(.callout).foregroundStyle(.secondary)
+      }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Resume score \(score) of 100, \(result.grade)")
+  }
+
+  private func parts(_ result: ATSResult) -> Text {
+    let named = [
+      ("Keywords", result.keywords), ("Formatting", result.formatting), ("Writing", result.content),
+    ]
+    return Text(
+      named.compactMap { name, part in part.map { "\(name) \($0.score)/\($0.max)" } }
+        .joined(separator: "  ·  "))
+  }
+
+  private func color(_ score: Int) -> Color {
+    score >= 80 ? .green : score >= 60 ? .yellow : .orange
+  }
+
+  @ViewBuilder private func keywords(_ result: ATSResult) -> some View {
+    if !result.matched.isEmpty {
+      Text("In your resume").font(.headline)
+      WrapLayout { ForEach(result.matched, id: \.self) { Chip(text: "✓ " + $0) } }
+    }
+    if !result.missing.isEmpty {
+      let have = Set(store.profile.skillList.map { $0.lowercased() })
+      Text("Asked for, not in your resume").font(.headline)
+      WrapLayout {
+        ForEach(result.missing, id: \.self) { skill in
+          if have.contains(skill.lowercased()) {
+            Chip(text: skill + " · in your skills")
+          } else {
+            Menu("+ " + skill) {
+              Button("I have this, add it to my skills") { store.profile.addSkills([skill]) }
+              Button("I do not have this") { store.profile.dismissSkill(skill) }
+            }.fixedSize().accessibilityLabel("Missing " + skill)
+          }
+        }
+      }
+      Text("To raise the score, add the ones you really have to the resume file itself.")
+        .font(.caption).foregroundStyle(.secondary)
+    }
+  }
+
+  @ViewBuilder private func fixes(_ result: ATSResult) -> some View {
+    if !result.fixes.isEmpty {
+      DisclosureGroup("\(result.fixes.count) thing\(result.fixes.count == 1 ? "" : "s") to fix") {
+        VStack(alignment: .leading, spacing: 6) {
+          ForEach(result.fixes, id: \.self) { Text("• " + $0) }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+      }
+    }
+  }
+
+  private func load() async {
+    failure = ""
+    result = nil
+    guard let resume, !description.clean.isEmpty else { return }
+    loading = true
+    defer { loading = false }
+    do {
+      let found = try await store.score(resume, against: description)
+      try Task.checkCancellation()
+      result = found
+      store.profile.addEvidencedSkills(found.evidenced)
+    } catch is CancellationError {
+    } catch ServiceError.failed(let why) {
+      failure = why
+    } catch ServiceError.unreachable {
+      failure = "The ats service did not answer."
+    } catch { failure = error.localizedDescription }
+  }
+}
+
+extension Store {
+  func score(_ resume: Document, against description: String) async throws -> ATSResult {
+    await ats.start()
+    guard let client = ats.client else {
+      if case .failed(let why) = ats.state { throw ServiceError.failed(why) }
+      throw ServiceError.unreachable
+    }
+    let data = try Data(contentsOf: DataFolder.root.appending(path: resume.path))
+    return try await client.score(
+      filename: resume.name, resume: data, description: description,
+      experience: profile.experienceText)
+  }
+}

@@ -37,7 +37,9 @@ enum Panel: Identifiable {
   var started = false
   var undoJobs = [Job]()
   var importEvent: String?
-  let service = ServiceProcess.bundled()
+  let service = ServiceProcess.scraper()
+  let ats = ServiceProcess.bundled("ats")  // started the first time a score is wanted
+  var pastedDescriptions = [UUID: String]()  // for openings that came without one
   var serviceNote = ""
   var scanNote = ""  // how the scanning is going, shown on the openings line
   var freshness = Freshness()  // how old the openings are, shown next to the count
@@ -51,7 +53,12 @@ enum Panel: Identifiable {
     // The service leaves by itself when this process ends, this only makes it quicker.
     NotificationCenter.default.addObserver(
       forName: NSApplication.willTerminateNotification, object: nil, queue: .main
-    ) { [service] _ in MainActor.assumeIsolated { service.shutdownNow() } }
+    ) { [service, ats] _ in
+      MainActor.assumeIsolated {
+        service.shutdownNow()
+        ats.shutdownNow()
+      }
+    }
     file = DataFolder.root.appending(path: "state.json")
     NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.didWakeNotification, object: nil, queue: .main

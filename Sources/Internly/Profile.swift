@@ -203,18 +203,31 @@ struct Profile: Codable, Equatable {
       .map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
   }
 
-  // Adds the ones you do not have yet, whatever their capitals.
+  // Adds the ones you do not have yet, whatever their capitals. Adding one by hand also takes
+  // back an earlier "I do not have this".
   mutating func addSkills(_ new: [String]) {
     var all = skillList
     var seen = Set(all.map { $0.lowercased() })
-    for skill in new.map(\.clean) where !skill.isEmpty && seen.insert(skill.lowercased()).inserted {
-      all.append(skill)
+    for skill in new.map(\.clean) where !skill.isEmpty {
+      dismissedSkills.removeAll { $0.lowercased() == skill.lowercased() }
+      if seen.insert(skill.lowercased()).inserted { all.append(skill) }
     }
     skills = all.joined(separator: ", ")
   }
 
+  // Skills a resume or your experience shows, except the ones you removed or said no to.
+  mutating func addEvidencedSkills(_ found: [String]) {
+    let no = Set(dismissedSkills.map { $0.lowercased() })
+    addSkills(found.filter { !no.contains($0.lowercased()) })
+  }
+
+  mutating func dismissSkill(_ skill: String) {
+    if !dismissedSkills.contains(skill) { dismissedSkills.append(skill) }
+  }
+
   mutating func removeSkill(_ skill: String) {
     skills = skillList.filter { $0 != skill }.joined(separator: ", ")
+    dismissSkill(skill)
   }
 
   // MARK: Strength

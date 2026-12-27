@@ -19,6 +19,7 @@ import Observation
   }
 
   private(set) var state = State.stopped
+  private let name: String  // what the messages call it
   private let launch: () -> Launch?
   private let startupTimeout: Duration
   private let restartDelays: [Duration]
@@ -33,30 +34,42 @@ import Observation
   private var restarts = [Date]()
 
   init(
-    launch: @escaping () -> Launch?, startupTimeout: Duration = .seconds(10),
+    name: String = "scraper", launch: @escaping () -> Launch?,
+    startupTimeout: Duration = .seconds(10),
     restartDelays: [Duration] = [.seconds(1), .seconds(2), .seconds(4)],
     health: @escaping (ServiceClient) async throws -> Void = { _ = try await $0.health() }
   ) {
+    self.name = name
     self.launch = launch
     self.startupTimeout = startupTimeout
     self.restartDelays = restartDelays
     self.health = health
   }
 
-  // The service that ships inside the app, or one that reports it is missing (a `swift run` build).
-  static func bundled() -> ServiceProcess {
-    ServiceProcess(launch: {
-      let python = Bundle.main.resourceURL?.appending(path: "service/python/bin/python3.13")
-      guard let python, FileManager.default.isExecutableFile(atPath: python.path) else {
-        return nil
-      }
-      let root = DataFolder.root
-      return Launch(
-        executable: python, arguments: ["-B", "-I", "-X", "utf8", "-m", "scraper.serve"],
-        environment: [
-          "SCRAPER_DB": root.appending(path: "scraper.db").path, "SCRAPER_INTERVAL": "3600",
-        ], log: root.appending(path: "logs/scraper.log"))
-    })
+  // A service that ships inside the app, or one that reports it is missing (a `swift run` build).
+  static func bundled(
+    _ name: String = "scraper", environment: [String: String]? = nil
+  ) -> ServiceProcess {
+    ServiceProcess(
+      name: name,
+      launch: {
+        let python = Bundle.main.resourceURL?.appending(path: "service/python/bin/python3.13")
+        guard let python, FileManager.default.isExecutableFile(atPath: python.path) else {
+          return nil
+        }
+        let root = DataFolder.root
+        return Launch(
+          executable: python, arguments: ["-B", "-I", "-X", "utf8", "-m", "\(name).serve"],
+          environment: environment ?? [:], log: root.appending(path: "logs/\(name).log"))
+      })
+  }
+
+  static func scraper() -> ServiceProcess {
+    bundled(
+      environment: [
+        "SCRAPER_DB": DataFolder.root.appending(path: "scraper.db").path,
+        "SCRAPER_INTERVAL": "3600",
+      ])
   }
 
   var client: ServiceClient? {
@@ -86,11 +99,12 @@ import Observation
   private func launchOnce() async {
     state = .starting
     guard let config = launch() else {
-      state = .failed("The scraper service is not part of this build.")
+      state = .failed("The \(name) service is not part of this build.")
       return
     }
     let token = Self.newToken()
-    let toChild = Pipe(), fromChild = Pipe()
+    let toChild = Pipe()
+    let fromChild = Pipe()
     let task = Process()
     task.executableURL = config.executable
     task.arguments = config.arguments
@@ -106,7 +120,7 @@ import Observation
       Task { @MainActor in self?.exited(mine, status) }
     }
     do { try task.run() } catch {
-      state = .failed("The scraper service could not be started: \(error.localizedDescription)")
+      state = .failed("The \(name) service could not be started: \(error.localizedDescription)")
       try? log?.close()
       return
     }
@@ -128,7 +142,7 @@ import Observation
       baseURL: URL(string: "http://127.0.0.1:\(port)")!, token: token)
     do { try await health(candidate) } catch {
       await terminate(task)
-      if generation == mine { state = .failed("The scraper service started but did not answer.") }
+      if generation == mine { state = .failed("The \(name) service started but did not answer.") }
       return
     }
     guard generation == mine, !stopping else { return }
@@ -151,7 +165,7 @@ import Observation
   private func scheduleRestart() {
     restarts = restarts.filter { Date().timeIntervalSince($0) < 600 }
     guard restarts.count < restartDelays.count else {
-      state = .failed("The scraper service keeps stopping.")
+      state = .failed("The \(name) service keeps stopping.")
       return
     }
     let delay = restartDelays[restarts.count]
@@ -211,14 +225,15 @@ import Observation
     let clock = ContinuousClock()
     let end = clock.now.advanced(by: .milliseconds(500))
     while task.isRunning && clock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
-    guard !task.isRunning else { return "The scraper service did not start in time." }
+    guard !task.isRunning else { return "The \(name) service did not start in time." }
     switch task.terminationStatus {
     case 2:
-      return "Another scraper service is already using this data. Quit it, or enter its address under Advanced."
+      return
+        "Another \(name) service is already using this data. Quit it, or enter its address under Advanced."
     case 3:
-      return "The scraper database cannot be used. It may be from a newer version of Internly."
-    case 4: return "The scraper service did not get its security token."
-    case let code: return "The scraper service stopped right away (code \(code))."
+      return "The \(name) database cannot be used. It may be from a newer version of Internly."
+    case 4: return "The \(name) service did not get its security token."
+    case let code: return "The \(name) service stopped right away (code \(code))."
     }
   }
 

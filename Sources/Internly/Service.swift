@@ -218,7 +218,7 @@ struct ServiceClient {
     return .done(try await collect(run))
   }
 
-  private func send(_ method: String, _ path: String, body: Data? = nil, timeout: Double = 20)
+  func send(_ method: String, _ path: String, body: Data? = nil, timeout: Double = 20)
     async throws -> Data
   {
     var request = URLRequest(url: baseURL.appending(path: path), timeoutInterval: timeout)
@@ -248,7 +248,7 @@ struct ServiceClient {
     return data
   }
 
-  private func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+  func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     do { return try decoder.decode(type, from: data) } catch {
