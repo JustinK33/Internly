@@ -1,0 +1,233 @@
+# One skill per line: the name shown, then other spellings, separated by |.
+# =word matches that exact capitalization. ~word also needs to sit where a language fits ("Python, Go" or "in Go").
+Python
+Java
+JavaScript|=JS|ECMAScript
+TypeScript
+~C
+C++|CPP
+C#|CSharp
+~Go|Golang
+=Rust
+=Swift
+Kotlin
+Ruby
+PHP
+Scala
+~R
+MATLAB
+Objective-C
+Perl
+=Dart
+Haskell
+Elixir
+Clojure
+=Julia
+Solidity
+Verilog
+VHDL
+=Assembly
+SQL
+NoSQL
+HTML|HTML5
+CSS|CSS3
+Sass|SCSS
+=Bash|shell scripting
+PowerShell
+React|React.js|ReactJS
+React Native
+=Angular|AngularJS
+Vue|Vue.js
+=Svelte
+Next.js|NextJS
+Nuxt
+Redux
+Tailwind|Tailwind CSS
+Bootstrap
+jQuery
+Webpack
+=Vite
+Node.js|NodeJS|=Node
+=Express|Express.js
+NestJS
+Django
+=Flask
+FastAPI
+=Spring|Spring Boot
+.NET|dotnet|ASP.NET
+Ruby on Rails|=Rails
+Laravel
+GraphQL
+REST|RESTful|REST API|REST APIs
+gRPC
+WebSockets|WebSocket
+Microservices|microservice
+Distributed systems|distributed system
+System design
+API design
+OpenAPI|Swagger
+OAuth
+JWT
+iOS
+Android
+SwiftUI
+UIKit
+Jetpack Compose
+Flutter
+Xcode
+PostgreSQL|Postgres
+MySQL
+SQLite
+MongoDB
+Redis
+Cassandra
+DynamoDB
+Elasticsearch
+Neo4j
+Snowflake
+BigQuery
+Redshift
+Supabase
+Firebase
+Prisma
+AWS|Amazon Web Services
+Azure
+GCP|Google Cloud
+EC2
+S3
+=Lambda|AWS Lambda
+ECS
+EKS
+Fargate
+CloudFormation
+Terraform
+Ansible
+Pulumi
+Docker
+Kubernetes|K8s
+Helm
+Jenkins
+GitHub Actions
+GitLab CI
+CircleCI
+CI/CD|continuous integration|continuous delivery|continuous deployment
+Git
+GitHub
+GitLab
+Jira
+Linux
+Unix
+=Windows
+macOS
+Nginx
+Kafka
+RabbitMQ
+SQS
+Pub/Sub
+=Spark|Apache Spark|PySpark
+Hadoop
+=Airflow
+dbt
+ETL|ELT
+Data pipelines|data pipeline
+Data modeling
+Data warehousing|data warehouse
+Data analysis|data analytics
+Data visualization
+Tableau
+Power BI
+=Excel
+Looker
+Pandas
+NumPy
+SciPy
+scikit-learn|sklearn
+Matplotlib
+Jupyter
+Machine learning|=ML
+Deep learning
+Artificial intelligence|=AI
+TensorFlow
+PyTorch
+Keras
+JAX
+Hugging Face|HuggingFace
+LLM|LLMs|large language models|large language model
+RAG|retrieval augmented generation|retrieval-augmented generation
+LangChain
+LlamaIndex
+FAISS
+Vector databases|vector database
+Embeddings
+NLP|natural language processing
+Computer vision
+OpenCV
+OCR
+Reinforcement learning
+MLOps
+Prompt engineering
+CUDA
+Statistics
+A/B testing
+Unit testing|unit tests
+Integration testing|integration tests
+Test automation|automated testing
+TDD|test-driven development
+Selenium
+Cypress
+Playwright
+=Jest
+pytest
+JUnit
+XCTest
+Agile
+Scrum
+Kanban
+Code review|code reviews
+Object-oriented programming|OOP|object oriented
+Functional programming
+Data structures
+Algorithms
+Concurrency|multithreading|multi-threading
+Networking
+TCP/IP
+HTTP
+DNS
+Load balancing|load balancer
+Caching
+Scalability|scalable
+Observability
+Monitoring
+Prometheus
+Grafana
+Datadog
+Splunk
+Security|cybersecurity|cyber security
+Cryptography
+Penetration testing
+Embedded systems|embedded
+Firmware
+RTOS
+FPGA
+Arduino
+Raspberry Pi
+ROS
+Robotics
+PCB
+CAD
+SolidWorks
+AutoCAD
+Simulink
+LabVIEW
+Figma
+UI/UX|UX design|UI design|user experience
+Accessibility
+SEO
+Product management
+Project management
+Technical writing
+Communication|communication skills
+Collaboration|collaborative
+Leadership
+Problem solving|problem-solving
+Mentoring|mentorship

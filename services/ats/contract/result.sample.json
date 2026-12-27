@@ -1,0 +1,11 @@
+{
+  "score": 72,
+  "reason": "",
+  "keywords": {"score": 36, "max": 60},
+  "formatting": {"score": 25, "max": 25},
+  "content": {"score": 11, "max": 15},
+  "matched": ["Python", "SQL", "PostgreSQL"],
+  "missing": ["Docker", "AWS"],
+  "evidenced": ["Python", "SQL", "PostgreSQL", "AWS"],
+  "fixes": ["Put numbers in more bullets: how much, how many, how fast."]
+}

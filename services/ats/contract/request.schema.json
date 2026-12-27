@@ -1,0 +1,34 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "filename": {
+      "maxLength": 300,
+      "title": "Filename",
+      "type": "string"
+    },
+    "resume": {
+      "format": "base64",
+      "maxLength": 8388608,
+      "title": "Resume",
+      "type": "string"
+    },
+    "description": {
+      "maxLength": 100000,
+      "title": "Description",
+      "type": "string"
+    },
+    "experience": {
+      "default": "",
+      "maxLength": 100000,
+      "title": "Experience",
+      "type": "string"
+    }
+  },
+  "required": [
+    "filename",
+    "resume",
+    "description"
+  ],
+  "title": "Request",
+  "type": "object"
+}

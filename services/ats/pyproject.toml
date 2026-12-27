@@ -1,0 +1,38 @@
+[project]
+name = "internly-ats"
+version = "0.1.0"
+description = "Scores a resume against a job description the way applicant tracking systems read it."
+requires-python = ">=3.13"
+dependencies = ["fastapi>=0.115", "uvicorn>=0.32", "pypdf>=5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "httpx2"]
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ats = ["skills.txt"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["ats"]
+known-third-party = ["internly_common"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src:../common/src"
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

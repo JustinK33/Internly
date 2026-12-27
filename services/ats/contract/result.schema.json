@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "Part": {
+      "properties": {
+        "score": {
+          "title": "Score",
+          "type": "integer"
+        },
+        "max": {
+          "title": "Max",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "score",
+        "max"
+      ],
+      "title": "Part",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "score": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Score"
+    },
+    "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+    },
+    "keywords": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Part"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "formatting": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Part"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "content": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Part"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "matched": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Matched",
+      "type": "array"
+    },
+    "missing": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+    },
+    "evidenced": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidenced",
+      "type": "array"
+    },
+    "fixes": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Fixes",
+      "type": "array"
+    }
+  },
+  "title": "Result",
+  "type": "object"
+}
