@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>.hidden{display:none}</style>
+<form id="application">
+  <div class="ashby-application-form-autofill-input"><input type="file"><button type="submit">Upload file</button></div>
+  <div class="ashby-application-form-field-entry _fieldEntry"><label class="_required ashby-application-form-question-title" for="_systemfield_name">Full Name</label><input id="_systemfield_name" name="_systemfield_name" type="text" required></div>
+  <div class="ashby-application-form-field-entry _fieldEntry"><label class="_required ashby-application-form-question-title" for="_systemfield_email">Email</label><input id="_systemfield_email" name="_systemfield_email" type="email" required></div>
+  <div class="ashby-application-form-field-entry _fieldEntry"><label class="_required ashby-application-form-question-title" for="_systemfield_resume">Resume</label><div><input id="_systemfield_resume" type="file" class="hidden"><button type="submit">Upload File</button></div></div>
+  <div class="ashby-application-form-field-entry _fieldEntry"><label class="_required ashby-application-form-question-title" for="loc">Current Location</label><div class="select-shell" data-options="Springfield, Illinois, United States|Springfield, Missouri, United States"><div class="select__control"><div class="select__value"></div><input id="loc" role="combobox" type="text" placeholder="Start typing..."></div></div></div>
+  <div class="ashby-application-form-field-entry _fieldEntry"><label class="_required ashby-application-form-question-title" for="yn">Are you authorized to work in the United States?</label><div class="_container ashby-application-form-input-yesno"><button type="button" aria-pressed="false">Yes</button><button type="button" aria-pressed="false">No</button><input type="checkbox" class="hidden" name="yn"></div></div>
+  <fieldset class="_fieldEntry ashby-application-form-input-radio-group"><label class="_required ashby-application-form-question-title" for="x">Race</label>
+    <div><input type="radio" id="r0" name="race"><label for="r0">White (Not Hispanic or Latino)</label></div>
+    <div><input type="radio" id="r1" name="race"><label for="r1">Asian (Not Hispanic or Latino)</label></div>
+    <div><input type="radio" id="r2" name="race"><label for="r2">Decline to self-identify</label></div>
+  </fieldset>
+  <textarea name="g-recaptcha-response" class="hidden"></textarea>
+  <button type="submit">Submit Application</button>
+</form>
+<script src="/widgets.js"></script>
