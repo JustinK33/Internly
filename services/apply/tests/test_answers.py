@@ -25,6 +25,10 @@ def value(label: str, kind: str = "text", **kwargs: object) -> str | None:
         ("State", "IL"),
         ("Country", "United States"),
         ("Current location", "Springfield, IL, USA"),
+        ("Which school do you attend?✱", "State University"),
+        ("When are you graduating? Please list the full month and year", "May 2028"),
+        ("End date month", "May"),
+        ("End date year", "2028"),
     ],
 )
 def test_profile_questions(label: str, expected: str) -> None:
@@ -154,6 +158,10 @@ def test_salary(label: str, pay: str, settings: dict[str, str], expected: str | 
         ("Decline to answer", ["Male", "I don't wish to answer"], 1),
         ("United States", ["United States +1", "United Kingdom +44"], "United States +1"),
         ("Maybe", ["Yes", "No"], None),
+        ("No", ["OPT", "H1B", "TN", "None", "Other"], "None"),
+        ("Bachelor of Science", ["Associate's Degree", "Bachelor's Degree"], 1),
+        ("BS", ["Bachelor's Degree", "Master's Degree"], 0),
+        ("MS", ["Bachelor's Degree", "Master's Degree"], 1),
         ("Yes", ["Yes, full time", "Yes, part time"], None),
     ],
 )

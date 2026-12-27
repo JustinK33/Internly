@@ -42,7 +42,11 @@ CONSENT = (
     r"privacy (policy|notice)|terms (and|of)|arbitration|background check|marketing|"
     r"text messages?|sms|opt in)\b"
 )
-SCHOOL = r"^(school|university|college)|(school|university) (name|are you)"
+SCHOOL = (
+    r"^(school|university|college)|(school|university) (name|are you)|"
+    r"(which|what) (school|university)"
+)
+GRADUATION = r"graduation (date|month|year)|(expected|anticipated) graduation|when .*graduat"
 PAY = r"salary|compensation|pay (expectation|requirement|rate)|hourly rate|desired pay"
 DEMOGRAPHIC = (
     r"\b(gender|sex|race|racial|ethnic\w*|hispanic|latin[oax]|veteran|disabilit\w+|disabled|"
@@ -106,6 +110,32 @@ def _authorization(label: str, request: ApplyRequest) -> Resolution | None:
     return Resolution(authorized, "profile") if authorized else Resolution()
 
 
+MONTHS = (
+    "January February March April May June July August September October November December"
+).split()
+
+
+def _month(date: str) -> str:
+    return next((m for m in MONTHS if m[:3].lower() == date[:3].lower()), "")
+
+
+def _year(date: str) -> str:
+    found = re.search(r"(19|20)\d\d", date)
+    return found[0] if found else ""
+
+
+def _degree(text: str) -> str:
+    """The level of a degree: "BS" and "Bachelor of Science" are both a bachelor."""
+    for level, pattern in (
+        ("bachelor", r"^(bachelor|b ?s|b ?a|b ?eng|bsc)\b"),
+        ("master", r"^(master|m ?s|m ?a|m ?eng|msc|mba)\b"),
+        ("associate", r"^associate"),
+    ):
+        if re.search(pattern, text):
+            return level
+    return ""
+
+
 def _country(location: str) -> str:
     if re.search(r"\b(usa|u\.s\.a\.|united states)\b", location, re.IGNORECASE):
         return "United States"
@@ -120,7 +150,12 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
     location = f.get("location", "")
     parts = [p.strip() for p in location.split(",")]
     full = " ".join(x for x in (f.get("firstName"), f.get("lastName")) if x)
+    started, ends = school.get("start", ""), school.get("end", "")
     rules: list[tuple[str, str]] = [
+        (r"^start date month", _month(started)),
+        (r"^start date year", _year(started)),
+        (r"^end date month", _month(ends)),
+        (r"^end date year", _year(ends)),
         (r"^(legal )?first name|^given name", f.get("firstName", "")),
         (r"^(legal )?last name|^surname|^family name", f.get("lastName", "")),
         (r"preferred (first )?name|what .*(like|prefer) to be called", f.get("preferredName", "")),
@@ -140,14 +175,14 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         (r"^state( province)?$|^province", parts[1] if len(parts) > 2 else ""),
         (r"^country( of residence)?$", _country(location)),
         (r"^(current )?location|where are you (currently )?(located|based)", location),
-        (
-            r"^(school|university|college)|(school|university) (name|are you)",
-            school.get("school", ""),
-        ),
+        (SCHOOL, school.get("school", "")),
         (r"^degree", school.get("degree", "")),
         (r"^(major|discipline|field of study)|your major", school.get("major", "")),
         (r"\bgpa\b|grade point", school.get("gpa", "")),
-        (r"graduation (date|month|year)|(expected|anticipated) graduation", school.get("end", "")),
+        (
+            r"graduation (date|month|year)|(expected|anticipated) graduation|when .*graduat",
+            school.get("end", ""),
+        ),
         (r"^current (company|employer)", job.get("company", "")),
         (r"^current (title|position|role)", job.get("title", "")),
         (r"(earliest|available|preferred) start date|when can you start", f.get("startDate", "")),
@@ -222,7 +257,13 @@ def choose(value: str, options: tuple[str, ...] | list[str]) -> str | None:
     if wanted == "yes":
         return only([o for o, n in named if n.startswith("yes") or n.startswith("i am a ")])
     if wanted == "no":
-        return only([o for o, n in named if n.startswith("no ") or n.startswith("i am not")])
+        return only(
+            [o for o, n in named if n == "none" or n.startswith("no ") or n.startswith("i am not")]
+        )
+    if level := _degree(wanted):
+        same = [o for o, n in named if _degree(n) == level]
+        if same:
+            return only(same)
     words = set(wanted.split())
     # "East Asian" is "Asian (Not Hispanic or Latino)": every word before the bracket is ours.
     heads = [(o, normalize(o.split("(")[0])) for o, _ in named]
