@@ -14,6 +14,7 @@ import Foundation
 #endif
 
 func verifyATS() throws {
+  verifyDescriptionBlocks()
   // The sample the service's own tests validate, so the two sides cannot drift apart.
   let sample = URL(fileURLWithPath: "services/ats/contract/result.sample.json")
   let result = try JSONDecoder().decode(ATSResult.self, from: Data(contentsOf: sample))
@@ -33,4 +34,13 @@ func verifyATS() throws {
   precondition(profile.skillList == ["Python", "SQL"])
   profile.addSkills(["AWS"])
   precondition(profile.skillList == ["Python", "SQL", "AWS"] && profile.dismissedSkills.isEmpty)
+}
+
+func verifyDescriptionBlocks() {
+  let blocks = DescriptionText.blocks("## Summary\n\nWe build.\n• Code\n- Test\nRequirements:\n")
+  precondition(
+    blocks == [
+      .heading("Summary"), .paragraph("We build."), .bullet("Code"), .bullet("Test"),
+      .heading("Requirements:"),
+    ])
 }

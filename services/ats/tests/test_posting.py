@@ -34,7 +34,7 @@ def ld(description: str) -> httpx.Response:
 def test_a_job_posting_block_is_read_as_plain_lines() -> None:
     page = ld(f"&lt;p&gt;{LONG}&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Docker&lt;/li&gt;&lt;/ul&gt;")
     text = fetch("https://x.example/job", {"https://x.example/job": page})
-    assert text.endswith("\nDocker") and "<" not in text
+    assert text.endswith("\n• Docker") and "<" not in text
 
 
 def test_greenhouse_and_lever_are_read_from_their_public_data() -> None:
@@ -97,3 +97,48 @@ def test_the_route_answers_with_a_reason_instead_of_failing() -> None:
     reply = TestClient(create_app()).post("/v1/description", json={"url": "http://x.example"})
     assert reply.status_code == 200
     assert reply.json() == {"description": "", "reason": "Only https links can be read."}
+
+
+def test_headings_paragraphs_and_bullets_keep_their_shape() -> None:
+    markup = (
+        "<p><b><span>Summary</span></b></p><p>As an <b>intern</b> you will build.</p>"
+        "<div><p><b>Duties</b></p><ul><li><p>Write code</p></li><li>- Test it</li></ul></div>"
+        "<h2>About us</h2><p>We make<br/>things.</p>"
+    )
+    assert posting.plain(markup).split("\n") == [
+        "## Summary",
+        "As an intern you will build.",
+        "## Duties",
+        "• Write code",
+        "• Test it",
+        "## About us",
+        "We make",
+        "things.",
+    ]
+
+
+def test_workday_is_read_from_its_feed_which_keeps_the_formatting() -> None:
+    feed = "https://acme.wd1.myworkdayjobs.com/wday/cxs/acme/careers/job/NY/Intern_1"
+    info = {"jobDescription": f"<p><b>Summary</b></p><p>{LONG}</p>"}
+    for link in (
+        "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/NY/Intern_1",
+        "https://acme.wd1.myworkdayjobs.com/careers/job/NY/Intern_1/apply",
+    ):
+        text = fetch(link, {feed: httpx.Response(200, json={"jobPostingInfo": info})})
+        assert text.startswith("## Summary\nWe need")
+
+
+def test_a_feed_is_asked_for_json() -> None:
+    asked = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        asked.append(request.headers["accept"])
+        return httpx.Response(200, json={"content": f"<p>{LONG}</p>"})
+
+    async def run() -> str:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            url = "https://boards.greenhouse.io/acme/jobs/1"
+            return await posting.description(url, client, public)
+
+    asyncio.run(run())
+    assert asked == ["application/json"]

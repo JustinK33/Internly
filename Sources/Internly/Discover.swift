@@ -260,7 +260,13 @@ struct JobDetails: View {
       }
       ATSPanel(store: store, job: job)
       Text("About the role").font(.title2.bold())
-      Text(store.descriptions[job.id] ?? job.details).lineSpacing(4).textSelection(.enabled)
+      let about = store.descriptions[job.id] ?? job.details
+      DescriptionText(text: about)
+      if about.isEmpty, let why = store.missingDescriptions[job.id] {
+        Text(why).foregroundStyle(.secondary)
+        Button("Try again") { store.missingDescriptions[job.id] = nil }
+      }
     }.frame(maxWidth: .infinity, alignment: .leading)
+      .task(id: "\(job.id)|\(store.awaitingDescription(job))") { await store.loadDescription(job) }
   }
 }

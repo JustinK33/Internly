@@ -47,14 +47,17 @@ async def _allowed(url: str, lookup: Resolve) -> None:
         raise NotFound("That link does not lead to a public site.")
 
 
-async def _get(client: httpx.AsyncClient, url: str, lookup: Resolve) -> bytes:
+async def _get(client: httpx.AsyncClient, url: str, lookup: Resolve, accept: str) -> bytes:
     for _ in range(REDIRECTS + 1):
         await _allowed(url, lookup)
-        async with client.stream("GET", url, headers={"User-Agent": AGENT}) as response:
+        headers = {"User-Agent": AGENT, "Accept": accept}
+        async with client.stream("GET", url, headers=headers) as response:
             if response.is_redirect:
                 url = urljoin(url, response.headers.get("location", ""))
                 continue
             if response.status_code != 200:
+                if response.status_code == 429:
+                    raise NotFound("The posting's site is busy. Try again in a minute.")
                 raise NotFound(f"The posting page answered {response.status_code}.")
             body = bytearray()
             async for chunk in response.aiter_bytes():
@@ -66,26 +69,57 @@ async def _get(client: httpx.AsyncClient, url: str, lookup: Resolve) -> bytes:
 
 
 class _Text(HTMLParser):
-    BLOCKS = {"p", "br", "li", "div", "h1", "h2", "h3", "h4", "ul", "ol", "tr"}
+    """Markup as plain lines that keep its shape: "## " starts a heading, "• " a list item."""
+
+    BLOCKS = {"p", "br", "li", "div", "h1", "h2", "h3", "h4", "h5", "ul", "ol", "tr", "table"}
+    BOLD = {"b", "strong", "h1", "h2", "h3", "h4", "h5"}
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
+        self.lines: list[str] = []
+        self.words: list[str] = []
+        self.plain = False  # the line so far has text that is not bold
+        self.bold = 0
+        self.bullet = False
+
+    def flush(self) -> None:
+        line = " ".join("".join(self.words).split())
+        if line:
+            if self.bullet:
+                line = "• " + line.lstrip("•·-* ")
+                self.bullet = False
+            elif not self.plain and len(line) <= 90:
+                line = "## " + line
+            self.lines.append(line)
+        self.words, self.plain = [], False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in self.BLOCKS:
-            self.parts.append("\n")
+            self.flush()
+        if tag == "li":
+            self.bullet = True
+        if tag in self.BOLD:
+            self.bold += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.BLOCKS:
+            self.flush()
+        if tag in self.BOLD:
+            self.bold = max(0, self.bold - 1)
 
     def handle_data(self, data: str) -> None:
-        self.parts.append(data)
+        self.words.append(data)
+        if data.strip() and not self.bold:
+            self.plain = True
 
 
 def plain(markup: str) -> str:
     parser = _Text()
     # Some sites escape the markup inside their JSON a second time.
     parser.feed(html.unescape(markup) if "&lt;" in markup else markup)
-    lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
-    return "\n".join(line for line in lines if line)[:MAX_TEXT]
+    parser.close()
+    parser.flush()
+    return "\n".join(parser.lines)[:MAX_TEXT]
 
 
 def _job_posting(page: str) -> str:
@@ -103,31 +137,45 @@ def _job_posting(page: str) -> str:
 
 
 def _feed(url: str) -> str | None:
-    """Greenhouse and Lever have a public address that gives the posting as data."""
+    """Some sites have a public address that gives the posting as data, with its formatting."""
     parts = urlsplit(url)
     host, path = parts.hostname or "", parts.path.strip("/").split("/")
     if re.fullmatch(r"(job-)?boards(\.eu)?\.greenhouse\.io", host):
         if len(path) >= 3 and path[1] == "jobs" and path[2].isdigit():
             return f"https://boards-api.greenhouse.io/v1/boards/{path[0]}/jobs/{path[2]}"
+    if host.endswith(".myworkdayjobs.com"):
+        if re.fullmatch(r"[a-z]{2}-[A-Z]{2}", path[0]):  # a language prefix
+            path = path[1:]
+        if path and path[-1] == "apply":
+            path = path[:-1]
+        if len(path) >= 3 and path[1] in ("job", "details"):
+            tenant = host.split(".")[0]
+            return f"https://{host}/wday/cxs/{tenant}/{path[0]}/job/{'/'.join(path[2:])}"
     if host == "jobs.lever.co" and len(path) >= 2:
         return f"https://api.lever.co/v0/postings/{path[0]}/{path[1]}"
     return None
 
 
 def _from_feed(data: Any) -> str:  # noqa: ANN401
+    if "jobPostingInfo" in data:  # workday
+        return plain(str(data["jobPostingInfo"]["jobDescription"]))
     if "content" in data:  # greenhouse
         return plain(html.unescape(str(data["content"])))
-    lists = "".join(f"<p>{x.get('text', '')}</p>{x.get('content', '')}" for x in data["lists"])
-    return plain(f"<p>{data.get('description', '')}</p>{lists}{data.get('additional', '')}")
+    lists = "".join(
+        f"<h3>{x.get('text', '')}</h3><ul>{x.get('content', '')}</ul>" for x in data["lists"]
+    )
+    return plain(f"<div>{data.get('description', '')}</div>{lists}{data.get('additional', '')}")
 
 
 async def description(url: str, client: httpx.AsyncClient, lookup: Resolve = resolve) -> str:
     feed = _feed(url)
     try:
         if feed:
-            text = _from_feed(json.loads(await _get(client, feed, lookup)))
+            # Workday answers 429 to a request that does not ask for JSON.
+            text = _from_feed(json.loads(await _get(client, feed, lookup, "application/json")))
         else:
-            text = _job_posting((await _get(client, url, lookup)).decode("utf-8", "replace"))
+            page = await _get(client, url, lookup, "text/html")
+            text = _job_posting(page.decode("utf-8", "replace"))
     except httpx.HTTPError:
         raise NotFound("The posting page could not be reached.") from None
     except (ValueError, KeyError, TypeError, AttributeError):

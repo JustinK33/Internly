@@ -9,7 +9,6 @@ struct ATSPanel: View {
   @State private var loading = false
   @State private var draft = ""
   @State private var attempt = 0
-  @State private var missingReason = ""  // why the posting's page gave no description
 
   private var resume: Document? { store.profile.defaultDocument(.resume) }
   private var description: String { store.descriptions[job.id] ?? job.details }
@@ -38,11 +37,11 @@ struct ATSPanel: View {
         store.profilePage = .profile
         store.go(.profile)
       }
-    } else if loading {
+    } else if loading || (description.clean.isEmpty && store.awaitingDescription(job)) {
       ProgressView().controlSize(.small)
     } else if description.clean.isEmpty {
       Text(
-        (missingReason.isEmpty ? "This opening has no description." : missingReason)
+        (store.missingDescriptions[job.id] ?? "This opening has no description.")
           + " Paste it here to score against it."
       )
       .foregroundStyle(.secondary)
@@ -135,18 +134,10 @@ struct ATSPanel: View {
   private func load() async {
     failure = ""
     result = nil
-    guard let resume else { return }
+    guard let resume, !description.clean.isEmpty else { return }
     loading = true
     defer { loading = false }
     do {
-      if description.clean.isEmpty {
-        let (text, reason) = try await store.fetchDescription(job)
-        try Task.checkCancellation()
-        missingReason = reason
-        // Setting it starts this again, which then scores it.
-        if !text.isEmpty { store.descriptions[job.id] = text }
-        return
-      }
       let found = try await store.score(resume, against: description)
       try Task.checkCancellation()
       result = found
@@ -170,9 +161,23 @@ extension Store {
     return client
   }
 
-  func fetchDescription(_ job: Job) async throws -> (text: String, reason: String) {
-    guard let link = job.link.web else { return ("", "This opening has no link.") }
-    return try await atsClient().description(of: link.absoluteString)
+  // The posting's own page has the headings and lists that the feeds flatten.
+  func loadDescription(_ job: Job) async {
+    guard descriptions[job.id] == nil, missingDescriptions[job.id] == nil else { return }
+    guard let link = job.link.web else {
+      missingDescriptions[job.id] = "This opening has no link."
+      return
+    }
+    do {
+      let (text, reason) = try await atsClient().description(of: link.absoluteString)
+      if text.isEmpty { missingDescriptions[job.id] = reason } else { descriptions[job.id] = text }
+    } catch {
+      missingDescriptions[job.id] = "The description could not be fetched."
+    }
+  }
+
+  func awaitingDescription(_ job: Job) -> Bool {
+    descriptions[job.id] == nil && missingDescriptions[job.id] == nil
   }
 
   func score(_ resume: Document, against description: String) async throws -> ATSResult {
