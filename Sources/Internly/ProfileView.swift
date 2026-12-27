@@ -10,10 +10,10 @@ struct ProfileView: View {
     Form {
       Section {
         HStack {
-          Text(store.profile.resume.isEmpty ? "No resume yet" : store.profile.resume)
+          Text(store.profile.defaultDocument(.resume)?.name ?? "No resume yet")
           Spacer()
-          if let file = store.profile.resumeFile(in: DataFolder.root) {
-            Button("Open") { NSWorkspace.shared.open(file) }
+          if let resume = store.profile.defaultDocument(.resume) {
+            Button("Open") { NSWorkspace.shared.open(DataFolder.root.appending(path: resume.path)) }
           }
           Button("Choose PDF or Word file…") { choosing = true }
         }
@@ -25,9 +25,9 @@ struct ProfileView: View {
           Text("Resume")
         }
       }
-      Section("Personal") { rows(ProfileField.personal) }
+      Section("Personal") { rows(ProfileField.contact + ProfileField.address + ProfileField.links) }
       Section {
-        rows(ProfileField.eligibility)
+        rows(ProfileField.authorization + ProfileField.demographics)
       } header: {
         Text("Work eligibility and demographics")
       } footer: {
@@ -90,7 +90,7 @@ struct ProfileView: View {
           let url = try result.get()
           let scoped = url.startAccessingSecurityScopedResource()
           defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-          try store.profile.setResume(url, in: DataFolder.root)
+          try store.profile.addDocument(url, as: .resume, in: DataFolder.root)
         } catch { store.error = "The resume could not be added. " + error.localizedDescription }
       }
   }
