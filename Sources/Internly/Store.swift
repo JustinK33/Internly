@@ -74,6 +74,16 @@ enum Panel: Identifiable {
     guard canWriteProfile else { return }
     do { try profile.save(to: DataFolder.root) } catch { self.error = error.localizedDescription }
   }
+  // The cookies auto fill keeps between runs, in the browser profile the apply service uses.
+  func clearBrowserData() {
+    let folder = DataFolder.root.appending(path: "apply-browser")
+    do {
+      if FileManager.default.fileExists(atPath: folder.path) {
+        try FileManager.default.removeItem(at: folder)
+      }
+      message = "Cookies cleared"
+    } catch { self.error = error.localizedDescription }
+  }
   func save(_ msg: String = "") {
     guard canWrite else { return }
     do {

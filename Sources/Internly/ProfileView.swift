@@ -14,7 +14,7 @@ struct ProfileView: View {
           case .profile: ProfilePageView(store: store)
           case .personal: PersonalInfoView(store: store)
           case .preferences: PreferencesView(store: store)
-          case .autofill: EmptyView()
+          case .autofill: AutofillSettingsView(store: store)
           }
         }.frame(maxWidth: 780, alignment: .leading).padding(.bottom, 24)
       }.frame(maxWidth: 780)
