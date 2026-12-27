@@ -203,12 +203,14 @@ struct Discover: View {
           }
           Button("Manage sources") { store.panel = .settings }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
   }
 }
 struct JobDetails: View {
   let store: Store, job: Job
+  @Environment(\.controlActiveState) private var window
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
       HStack {
@@ -219,7 +221,7 @@ struct JobDetails: View {
       HStack {
         Button("Apply ↗") { Task { await store.apply(job) } }.buttonStyle(.borderedProminent).tint(
           .white
-        ).foregroundStyle(.black)
+        ).foregroundStyle(window == .inactive ? Color.primary : .black)
         Button("✓ Mark applied") { store.move(job.id, .applied) }
         Button("× Dismiss") {
           store.undoJobs = [job]
