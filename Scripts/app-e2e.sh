@@ -77,7 +77,13 @@ second=$!; pids="$pids $second"
 sleep 6
 [ -z "$(child "$second")" ] || fail "the second copy has a running service of its own"
 ok "the second copy has no service"
-kill "$second"; wait "$second" 2>/dev/null || true
+# It may already have left by itself. That is fine, a crash is not.
+if alive "$second"; then
+    kill "$second"; wait "$second" 2>/dev/null || true
+else
+    status=0; wait "$second" || status=$?
+    [ "$status" -eq 0 ] || fail "the second copy crashed (status $status)"
+fi
 
 echo "== force quit leaves no service behind"
 kill -9 "$appPid"; wait "$appPid" 2>/dev/null || true
