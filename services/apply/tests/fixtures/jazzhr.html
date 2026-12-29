@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>.none{display:none}</style>
+<form action="/apply/abc123/Intern" method="POST" id="form_submit_new_resume" enctype="multipart/form-data">
+  <input type="hidden" name="resumator-job-value" value="abc123">
+  <div class="job-form-fields">
+    <div class="form-group"><label id="resumator-firstname-label" for="resumator-firstname-value" class="control-label">First Name<i class="asterisk">*</i></label><input type="text" id="resumator-firstname-value" name="resumator-firstname-value"></div>
+    <div class="form-group"><label for="resumator-lastname-value" class="control-label">Last Name<i class="asterisk">*</i></label><input type="text" id="resumator-lastname-value" name="resumator-lastname-value"></div>
+    <div class="form-group"><label for="resumator-email-value" class="control-label">Email Address<i class="asterisk">*</i></label><input type="email" id="resumator-email-value" name="resumator-email-value"></div>
+    <div class="form-group"><label for="resumator-phone-value" class="control-label">Phone<i class="asterisk">*</i></label><input type="tel" id="resumator-phone-value" name="resumator-phone-value"></div>
+    <div class="form-group" id="resumator-address">
+      <label id="resumator-address-label" for="resumator-address-value" class="control-label">Address<i class="asterisk">*</i></label>
+      <div class="resumator-input" id="resumator-address-field">
+        <input type="text" id="resumator-address-value" name="resumator-address-value" placeholder="Address">
+        <div class="row">
+          <input type="text" id="resumator-city-value" name="resumator-city-value" placeholder="City">
+          <input type="text" id="resumator-state-value" name="resumator-state-value" placeholder="State/Province">
+          <input type="text" id="resumator-postal-value" name="resumator-postal-value" placeholder="Postal">
+        </div>
+      </div>
+    </div>
+    <div id="resumator-resume" class="form-group">
+      <label id="resumator-resume-label" for="resumator-resume-value" class="control-label">Resume<i class="asterisk">*</i></label>
+      <div id="resumator-resume-upload-wrapper" class="none"><div class="resumator-input"><input type="file" id="resumator-resume-value" name="resumator-resume-value"></div></div>
+      <div id="resumator-resume-paste-wrapper" class="none"><textarea name="resumator-resumetext-value" id="resumator-resumetext-value"></textarea></div>
+    </div>
+    <textarea name="resumator-xml-value" id="resumator-xml-value" class="none"></textarea>
+    <div class="form-group">
+      <label for="resumator-questionnaire-q1" class="control-label">Are you legally authorized to work in the US on a full time basis?<i class="asterisk">*</i></label>
+      <select id="resumator-questionnaire-q1" name="resumator-questionnaire[1]"><option value="resumator_no_selection">-- No answer --</option><option value="Yes">Yes</option><option value="No">No</option></select>
+    </div>
+    <div class="form-group">
+      <label for="resumator-questionnaire-q2" class="control-label">Are you a company alum?<i class="asterisk">*</i></label>
+      <select id="resumator-questionnaire-q2" name="resumator-questionnaire[2]"><option value="resumator_no_selection">-- No answer --</option><option value="Yes">Yes</option><option value="No">No</option></select>
+    </div>
+    <div class="form-group">
+      <label for="resumator-questionnaire-q3" class="control-label">All persons hired will be required to verify eligibility. Please check this box to confirm you have read and understand this statement.<i class="asterisk">*</i></label>
+      <input type="hidden" name="resumator-questionnaire[3]" id="resumator-questionnaire-q3">
+      <label class="checkbox" for="resumator-checkbox-3-1"><input type="checkbox" id="resumator-checkbox-3-1" name="resumator-checkbox-3-1" value="I have read and understand this statement.">I have read and understand this statement.</label>
+    </div>
+    <div class="form-group"><div class="resumator-field-wrapper" id="resumator-eeo_gender"><div class="resumator-input"><label for="resumator-eeo_gender-value">Gender<select id="resumator-eeo_gender-value" name="resumator-eeo_gender-value"><option value="0" selected>Decline to answer</option><option value="1">Female</option><option value="2">Male</option></select></label></div></div></div>
+    <div id="eeoc-fields">
+      <div class="resumator-field-wrapper" id="resumator-eeo-new-veteran">
+        <div class="resumator-label"><strong>Veteran status</strong></div>
+        <div class="resumator-input">
+          <label for="v1"><input type="radio" name="resumator-eeoc_veteran-value" id="v1" value="1"> I IDENTIFY AS A PROTECTED VETERAN</label><br>
+          <label for="v2"><input type="radio" name="resumator-eeoc_veteran-value" id="v2" value="2"> I AM NOT A PROTECTED VETERAN</label><br>
+          <label for="v0"><input type="radio" name="resumator-eeoc_veteran-value" id="v0" value="0"> I DON’T WISH TO ANSWER</label>
+        </div>
+      </div>
+      <div class="centered-message">Please check one of the boxes below:</div>
+      <div class="resumator-input"><div class="form-group">
+        <label><input type="radio" name="resumator-eeoc_disability-value" id="d1" value="1"> YES, I HAVE A DISABILITY, OR HAVE HAD ONE IN THE PAST</label>
+        <label><input type="radio" name="resumator-eeoc_disability-value" id="d2" value="2"> NO, I DO NOT HAVE A DISABILITY AND HAVE NOT HAD ONE IN THE PAST</label>
+        <label><input type="radio" name="resumator-eeoc_disability-value" id="d0" value="0"> I DO NOT WANT TO ANSWER</label>
+      </div></div>
+      <table id="disability-signature-area" class="form-group"><tr>
+        <td><label for="resumator-eeoc_disability_signature-value">Name<input type="text" name="resumator-eeoc_disability_signature-value" id="resumator-eeoc_disability_signature-value"></label></td>
+        <td><label for="resumator-eeoc_disability_date-value">Date<input type="text" name="resumator-eeoc_disability_date-value" id="resumator-eeoc_disability_date-value"></label></td>
+      </tr></table>
+    </div>
+    <div class="resumator-field-wrapper" id="resumator-recaptcha">
+      <div class="resumator-label" id="resumator-recaptcha-label">Human Check<i class="asterisk">*</i></div>
+      <div class="resumator-input"><div class="g-recaptcha" data-sitekey="x">I'm not a robot</div></div>
+    </div>
+    <div id="resumator-submit" class="form-group"><a href="#" id="resumator-submit-resume" class="btn">Submit Application</a></div>
+  </div>
+</form>
+<script>
+  // The real button loads a script and only then calls form.submit(), which fires no submit event.
+  document.getElementById("resumator-submit-resume").onclick = (e) => {
+    e.preventDefault();
+    const script = document.createElement("script");
+    script.src = "/gpx-util.js";
+    script.onload = () => document.getElementById("form_submit_new_resume").submit();
+    document.head.appendChild(script);
+  };
+</script>

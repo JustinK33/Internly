@@ -34,12 +34,16 @@ class FakeBrowser:
         self.state = Look("open", [])
         self.submitted: list[str] = []
         self.closed: list[str] = []
+        self.forgotten: list[str] = []
         self.error: str | None = None
 
     async def fill(self, run_id: str, request: ApplyRequest) -> Filled:
         if self.error:
             raise FillError(self.error)
         return Filled(self.fields, self.captcha)
+
+    async def fill_page(self, run_id: str, request: ApplyRequest) -> Filled:
+        raise FillError("Not a form you step through.")
 
     async def look(self, run_id: str) -> Look:
         return self.state
@@ -49,6 +53,9 @@ class FakeBrowser:
 
     async def close(self, run_id: str) -> None:
         self.closed.append(run_id)
+
+    def forget(self, run_id: str) -> None:
+        self.forgotten.append(run_id)
 
     async def shutdown(self) -> None:
         pass
@@ -64,12 +71,13 @@ class Clock:
 def start(
     tmp_path: Path,
     browser: FakeBrowser | None = None,
+    site: str = "lever",
     **settings: Any,  # noqa: ANN401
 ) -> tuple[Runner, FakeBrowser, Clock, str]:
     browser, clock = browser or FakeBrowser(), Clock()
     store = Store(tmp_path / "apply.db")
     runner = Runner(store, browser, clock)
-    run_id = store.add(request(**settings), "lever").id
+    run_id = store.add(request(**settings), site).id
     asyncio.run(runner.fill_next())
     return runner, browser, clock, run_id
 

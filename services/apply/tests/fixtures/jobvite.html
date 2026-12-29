@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .hide{display:none}
+  input[type=radio],input[type=checkbox].drawn{width:0;height:0;visibility:hidden;position:absolute}
+  .file{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+</style>
+<div class="jv-page-container"><div class="jv-form jv-apply-form">
+<form name="scopeData.applyForm" novalidate>
+  <div class="jv-apply-step" id="step1">
+    <h3 class="jv-step-header">Add Resume*</h3>
+    <div class="jv-apply-section" id="attachResume">
+      <button jv-add-attachment="{ social: true }" attachment-label="Resume" class="jv-button" type="button">Select</button>
+      <ul class="jv-file-list"></ul>
+    </div>
+    <div class="jv-apply-section">
+      <h3 class="jv-step-header">Personal Information</h3>
+      <div class="jv-form-field"><label for="jv-field-a" class="jv-form-field-label">First Name<span class="jv-required-label">*</span></label><div class="jv-form-field-control"><input id="jv-field-a" name="input-a" type="text" aria-required="true" required></div></div>
+      <div class="jv-form-field"><label for="jv-field-b" class="jv-form-field-label">Email<span class="jv-required-label">*</span></label><div class="jv-form-field-control"><input id="jv-field-b" name="input-b" type="text" aria-required="true" required></div></div>
+      <div class="jv-form-field"><fieldset class="jv-input-group">
+        <legend class="jv-form-field-legend">Are you legally authorized to work in the United States?<span class="jv-required-label">*</span></legend>
+        <label class="jv-input-group-row" for="jv-field-c-0"><i class="icon"></i><input id="jv-field-c-0" name="c" type="radio" aria-required="true" value="1">Yes</label>
+        <label class="jv-input-group-row" for="jv-field-c-1"><i class="icon"></i><input id="jv-field-c-1" name="c" type="radio" aria-required="true" value="2">No</label>
+      </fieldset></div>
+      <div class="jv-form-field"><fieldset class="jv-input-group">
+        <legend class="jv-form-field-legend">Race</legend>
+        <label class="jv-input-group-row"><i class="icon"></i><input class="drawn" name="d" type="checkbox">Asian</label>
+        <label class="jv-input-group-row"><i class="icon"></i><input class="drawn" name="d" type="checkbox">White</label>
+      </fieldset></div>
+      <div class="jv-form-field"><label for="jv-field-e" class="jv-form-field-label">Country<span class="jv-required-label">*</span></label><div class="jv-select-group"><select id="jv-field-e" name="input-e" aria-required="true"><option value="">Select an option...</option><option value="string:US">United States</option></select></div></div>
+    </div>
+    <div class="jv-additional-files jv-apply-section">
+      <button jv-add-attachment attachment-label="Cover Letter" class="jv-button" type="button" aria-label="Add Cover Letter">Add Cover Letter</button>
+      <ul class="jv-file-list"></ul>
+    </div>
+  </div>
+  <div class="jv-apply-form-actions">
+    <button class="jv-button" type="button" id="next" aria-label="Next">Next &rarr;</button>
+    <button class="jv-button hide" type="submit" id="send" aria-label="Send Application">Send Application</button>
+  </div>
+</form>
+</div></div>
+<script>
+  // The upload menus are added to the body, and a chosen file is posted at once.
+  let n = 0;
+  for (const button of document.querySelectorAll("button[jv-add-attachment]")) {
+    const tip = document.createElement("div");
+    tip.className = "jv-add-attachment hide";
+    const id = "file-input-" + n++;
+    tip.innerHTML = `<span class="jv-text-block"><label for="${id}"><span role="button">File</span></label><input id="${id}" type="file" class="file"></span><textarea class="hide"></textarea>`;
+    document.body.append(tip);
+    button.onclick = () => tip.classList.toggle("hide");
+    tip.querySelector("input").onchange = async (e) => {
+      tip.classList.add("hide");
+      const list = button.parentElement.querySelector(".jv-file-list");
+      // The name is listed at once, and taken away again if the upload fails.
+      list.innerHTML = `<li><div class="jv-file"><span>${e.target.files[0].name}</span></div></li>`;
+      const answer = await fetch("/careers/resource/resume", { method: "POST", body: "file" })
+        .then((r) => r.json())
+        .catch(() => null);
+      if (answer?.msgInfo !== 200) list.innerHTML = "";
+    };
+  }
+  document.getElementById("next").onclick = () => {
+    document.getElementById("step1").remove();
+    document.getElementById("next").classList.add("hide");
+    document.getElementById("send").classList.remove("hide");
+  };
+  document.forms[0].onsubmit = async (e) => {
+    e.preventDefault();
+    await fetch("/acme/job/oAbc/submitApplication", { method: "POST", body: "sent" });
+  };
+</script>

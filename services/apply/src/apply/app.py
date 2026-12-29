@@ -30,6 +30,7 @@ def create_app(
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks = [asyncio.create_task(runner.work()), asyncio.create_task(runner.watch(watch_every))]
         yield
+        runner.stop()
         for task in tasks:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -68,6 +69,17 @@ def create_app(
     @app.post("/v1/applications/{run_id}/hold")
     async def hold(run_id: str) -> Application:
         return found(runner.hold(run_id))
+
+    @app.post("/v1/applications/{run_id}/applied")
+    async def applied(run_id: str) -> Application:
+        return found(await runner.applied(run_id))
+
+    @app.post("/v1/applications/{run_id}/fill", status_code=202)
+    async def fill_page(run_id: str) -> Application:
+        if run := runner.fill_page(run_id):
+            return run
+        found(runner.view(run_id))
+        raise HTTPException(409, "This application cannot be filled page by page.")
 
     @app.delete("/v1/applications/{run_id}", status_code=204)
     async def cancel(run_id: str) -> None:

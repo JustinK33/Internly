@@ -98,3 +98,4 @@ class Application(BaseModel):
     submitInSeconds: int | None = None
     auto: bool = False  # submitted without you pressing the button
     learned: list[Answer] = []  # what you typed into questions it could not answer
+    canFill: bool = False  # you sign in and open the form, then ask for each page to be filled

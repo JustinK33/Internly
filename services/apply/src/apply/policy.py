@@ -1,5 +1,6 @@
 """Whether a filled form may be submitted without you. Every reason it may not is listed."""
 
+from apply import sites
 from apply.models import FormField, Settings
 
 
@@ -16,7 +17,11 @@ def blockers(
         reasons.append("Auto fill is set to stop for your review.")
     if settings.paused:
         reasons.append("Auto fill is paused.")
-    if site not in settings.unlockedSites:
+    if site in sites.REVIEW_ONLY:
+        reasons.append(
+            f"{sites.TITLES.get(site, site.capitalize())} is review only: you press Submit."
+        )
+    elif site not in settings.unlockedSites:
         reasons.append(f"{site.capitalize()} is still locked until you submit one there yourself.")
     elif site not in settings.submitSites:
         reasons.append(f"Auto submit is off for {site.capitalize()}.")

@@ -75,6 +75,8 @@ class Store:
         app reads and then deletes."""
         if app.status in ("failed", "cancelled"):
             app = app.model_copy(update={"fields": [], "learned": []})
+        if app.status in FINISHED:
+            app = app.model_copy(update={"canFill": False})
         # The request is only needed until the form is filled.
         keep = app.status in ("queued", "filling")
         with self._lock:

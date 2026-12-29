@@ -17,6 +17,8 @@ class Question:
     kind: str  # text, textarea, select, combobox, radio, checkbox, checkboxes, yesno, file
     options: tuple[str, ...] = ()
     required: bool = False
+    section: str = ""  # the legends and heading above it
+    hint: str = ""  # its name, id and the classes around it
 
 
 @dataclass(frozen=True)
@@ -37,17 +39,64 @@ def _has(label: str, pattern: str) -> bool:
 
 # Ticking or signing any of these is a promise in your name.
 CONSENT = (
-    r"\b(i (certify|agree|acknowledge|consent|understand|authorize|accept|confirm|attest)|"
+    r"\b(i (certify|agree|acknowledge|consent|understand|authorize|accept|confirm|declare|"
+    r"have read|ve read|hereby)|undersigned|please (sign|initial)|sign (by typing|here|your name)|"
+    r"to sign( below| here)?$|e ?sign(ature)?|initial here|applicant( s)? initials?|"
+    r"(?<!middle )initials|"
+    r"attest(s|ed|ation)?(?! (experience|engagements?|services?))|affirm(s|ed|ation)?|"
     r"consent|acknowledg\w*|certif(y|ication)|signature|electronic(ally)? sign\w*|e signature|"
     r"privacy (policy|notice)|terms (and|of)|arbitration|background check|marketing|"
     r"text messages?|sms|opt in)\b"
 )
+# The title of a block that ends in a signature. Nothing is typed into one. The word has to open or
+# close the title in the way titles do: "Signature Aviation" is only a name.
+_SIGNS = r"(e ?sign(ature)?|signature|attest(ation)?|certify|certification|acknowledg\w*)"
+SIGNING = (
+    rf"^{_SIGNS}($| (of|and|statement|section|required|by)\b)|"
+    rf"\b{_SIGNS}( (statement|section|required|of (the )?applicant|and agreement))?$|"
+    r"\bself identif\w*"
+)
+SIGNING_NAME = r"signature|\be ?sign\b|disability (signature|date)"
+# Never remembered from a form, nor typed from what was remembered.
+SENSITIVE = (
+    r"\b(password|ssn|social security|date of birth|dob|birth ?(day|date)|"
+    r"security (question|answer)|mother s maiden)\b"
+)
+CONTACT = r"^e ?mail|email address|phone|mobile number"
+# What a block about somebody else asks for, besides how to reach them.
+NAME_OR_EMPLOYER = (
+    r"^(legal )?(full |first |last )?name$|^full name|^your name|^(legal )?(first|last) name|"
+    r"^current (company|employer|title|position|role)"
+)
+# Whose email or phone it is, or which part of one. None of these is yours to give.
+NOT_YOUR_CONTACT = (
+    r"\b((?<!to )references?|referee|referr\w+|emergency|supervisor|manager|guardian|parents?|"
+    r"recommender|professor|(ref|contact) \d+|(?<!no )(?<!without )extension|device|phone type|"
+    r"country phone code)\b|^(phone )?(country|dialing) code"
+)
+# A block about somebody else.
+OTHERS_SECTION = (
+    r"^((professional|personal) )?references?( \d+| contacts?| information)?$|"
+    r"\b(references|emergency|recommenders?)\b"
+)
+# Something to ask the employer for, which is not what your disability setting says.
+_SETTING = r"(disabilit\w+|interview\w*|application)"
+ACCOMMODATION = (
+    r"\breasonable accommodat|\b(require|need|request)\w*\b.{0,40}\baccommodations?\b|"
+    r"^accommodations?( request\w*| needs?)?$|"
+    rf"\b{_SETTING}\b.{{0,60}}\b(accommodat\w*|adjustments?)\b|"
+    rf"\b(accommodat\w*|adjustments?)\b.{{0,60}}\b{_SETTING}\b|"
+    r"\bassistance (with|during|in|for|to complete) (the |your |this |an? )?(application|interview)"
+)
+FOLLOW_UP = r"^if (you (answered|selected|chose) )?(yes|so|no|other)\b"
+PLACEHOLDER = r"^(select|please (select|choose))\b|^choose( (one|an?)( \w+)?| option)?$|^no answer$"
 SCHOOL = (
     r"^(school|university|college)|(school|university) (name|are you)|"
     r"(which|what) (school|university)"
 )
 GRADUATION = r"graduation (date|month|year)|(expected|anticipated) graduation|when .*graduat"
 LOCATION = r"^(what is your )?(current )?location|where are you (currently )?(located|based)"
+WORK_HISTORY = r"\b(work|employment|professional) (experience|history)\b"
 PAY = r"salary|compensation|pay (expectation|requirement|rate)|hourly rate|desired pay"
 DEMOGRAPHIC = (
     r"\b(gender|sex|race|racial|ethnic\w*|hispanic|latin[oax]|veteran|disabilit\w+|disabled|"
@@ -86,6 +135,10 @@ def _authorization(label: str, request: ApplyRequest) -> Resolution | None:
     )
     if "sponsor" not in label and not authorized_question:
         return None
+    if ("temporary" in label and _has(label, r"authori[sz]")) or _has(
+        label, r"authori[sz]ation (and )?or (\w+ ){0,2}sponsor"
+    ):
+        return Resolution()  # two questions in one, and the profile only answers one
     if _has(label, r"\bnot (legally )?(authori[sz]ed|eligible)\b"):
         return Resolution()  # a negated question is too easy to answer backwards
     country = "US"
@@ -151,6 +204,7 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
     location = f.get("location", "")
     parts = [p.strip() for p in location.split(",")]
     full = " ".join(x for x in (f.get("firstName"), f.get("lastName")) if x)
+    other = _has(label, NOT_YOUR_CONTACT)
     started, ends = school.get("start", ""), school.get("end", "")
     rules: list[tuple[str, str]] = [
         (r"^start date month", _month(started)),
@@ -162,8 +216,8 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         (r"preferred (first )?name|what .*(like|prefer) to be called", f.get("preferredName", "")),
         (r"^suffix", f.get("suffix", "")),
         (r"^(full |legal )?name$|^full name|^your name", full),
-        (r"^e ?mail|email address", f.get("email", "")),
-        (r"phone|mobile number", f.get("phone", "")),
+        (r"^e ?mail|email address", "" if other else f.get("email", "")),
+        (r"phone|mobile number", "" if other else f.get("phone", "")),
         (r"linkedin", f.get("linkedin", "")),
         (r"git ?hub", f.get("github", "")),
         (r"website|portfolio|personal (site|url)|other (website|link)", f.get("website", "")),
@@ -171,7 +225,7 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         (r"^(street )?address( line)?( 1)?$|^street", f.get("address", "")),
         (r"address( line)? 2", f.get("address2", "")),
         (r"address( line)? 3", f.get("address3", "")),
-        (r"zip|postal code", f.get("postalCode", "")),
+        (r"zip|postal code|^postal$", f.get("postalCode", "")),
         (r"^city", parts[0] if len(parts) > 1 else ""),
         (r"^state( province)?$|^province", parts[1] if len(parts) > 2 else ""),
         (r"^country( of residence)?$", _country(location)),
@@ -200,11 +254,44 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
     return None
 
 
+def _under(question: Question, pattern: str) -> bool:
+    """Whether a title above the question matches."""
+    return any(_has(normalize(title), pattern) for title in question.section.split("\n"))
+
+
+def _someone_else(question: Question, label: str) -> bool:
+    asked = _has(label, CONTACT) or _has(label, NAME_OR_EMPLOYER)
+    return asked and _under(question, OTHERS_SECTION)
+
+
+def _promise(question: Question, label: str) -> bool:
+    """Answering it would sign or agree to something."""
+    if _has(label, CONSENT):
+        return True
+    signing = _under(question, SIGNING) or _has(normalize(question.hint), SIGNING_NAME)
+    if not signing:
+        return False
+    # A choice about who you are still follows your setting. Nothing else there is filled.
+    return question.kind in ("text", "textarea") or not _has(label, DEMOGRAPHIC)
+
+
+def learnable(question: Question) -> bool:
+    """Whether what you typed there may be remembered."""
+    label = normalize(question.label)
+    return not (
+        _promise(question, label) or _someone_else(question, label) or _has(label, SENSITIVE)
+    )
+
+
 def resolve(question: Question, request: ApplyRequest) -> Resolution:
     label = normalize(question.label)
     settings = request.settings
-    if _has(label, CONSENT):
+    if _promise(question, label) or _has(label, ACCOMMODATION):
         return Resolution(never=True)
+    if _has(label, FOLLOW_UP) or _someone_else(question, label):
+        return Resolution()  # it depends on an answer above it, or is about another person
+    if _has(label, LOCATION) and _under(question, WORK_HISTORY):
+        return Resolution()  # where a job was, not where you live, whatever you saved
     if _has(label, DEMOGRAPHIC):
         found = _demographic(label, request)
         if found.value is not None or found.never or settings.demographics != "mine":
@@ -236,6 +323,8 @@ def resolve(question: Question, request: ApplyRequest) -> Resolution:
 
 
 def _saved(label: str, request: ApplyRequest) -> Resolution | None:
+    if _has(label, SENSITIVE):
+        return None
     for item in request.answers:
         if normalize(item.question) == label and item.answer:
             return Resolution(item.answer, "saved")
@@ -246,7 +335,7 @@ def choose(value: str, options: tuple[str, ...] | list[str]) -> str | None:
     """The option that means this value, or None. It never settles for a near miss."""
     wanted = normalize(value)
     named = [(o, normalize(o)) for o in options]
-    named = [(o, n) for o, n in named if n and not n.startswith("select")]
+    named = [(o, n) for o, n in named if n and not _has(n, PLACEHOLDER)]
     for option, name in named:
         if name == wanted:
             return option

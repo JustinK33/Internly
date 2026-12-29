@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<form id="application">
+  <h2>Apply for this job</h2>
+  <div id="scroller" style="height:40px;overflow:auto">
+    <div><label for="first">First name</label><input id="first" type="text"></div>
+    <div style="height:2000px"></div>
+  </div>
+  <script>document.getElementById("scroller").scrollTop = 1000;</script>
+  <div><label for="resume">Resume</label><input id="resume" type="file"></div>
+  <div><label for="name">Full name</label><input id="name" type="text"></div>
+  <div><label for="email">Email</label><input id="email" type="email"></div>
+
+  <div><label for="acc">Do you require an accommodation due to a disability?</label>
+    <select id="acc"><option value="">Select...</option><option>Yes</option><option>No</option></select></div>
+  <div><label for="temp">Will you require temporary authorization and/or sponsorship to work in the US?</label>
+    <select id="temp"><option value="">Select...</option><option>Yes</option><option>No</option></select></div>
+
+  <div><label for="ref_email">Reference email</label><input id="ref_email" type="text"></div>
+  <div><label for="em_phone">Emergency contact phone</label><input id="em_phone" type="text"></div>
+  <div><label for="sup_phone">Supervisor phone number</label><input id="sup_phone" type="text"></div>
+  <div><label for="ext">Phone extension</label><input id="ext" type="text"></div>
+  <div><label for="device">Phone device type</label><input id="device" type="text"></div>
+  <div><label for="code">Phone country code</label><input id="code" type="text"></div>
+  <div><label for="follow">If yes, what is the email of that person?</label><input id="follow" type="text"></div>
+
+  <div><label for="sign">Please sign your full name</label><input id="sign" type="text"></div>
+  <div><label for="initials">Initials</label><input id="initials" type="text"></div>
+  <div><label for="ssn">Social Security Number</label><input id="ssn" type="text"></div>
+  <div><label for="dob">Date of birth</label><input id="dob" type="text"></div>
+  <div><label for="secret">Security answer</label><input id="secret" type="text"></div>
+
+  <div><label for="colour">Favourite colour</label>
+    <select id="colour"><option value="0">Select One</option><option>Red</option></select></div>
+  <div><label for="shift">Preferred shift</label>
+    <select id="shift"><option value="0">-- No answer --</option><option>Days</option></select></div>
+
+  <div><label for="hp1">Website</label><input id="hp1" type="text" data-automation-id="beecatcher"></div>
+  <div><label for="hp2">LinkedIn</label><input id="hp2" type="text" style="position:absolute;left:-9999px"></div>
+  <div aria-hidden="true"><label for="hp3">GitHub</label><input id="hp3" type="text" tabindex="-1"></div>
+  <div><label for="hp4">Website</label><input id="hp4" name="honeypot" type="text"></div>
+  <div><label for="hp5">This field is for robots only, leave your email blank</label><input id="hp5" type="text"></div>
+
+  <div class="apply-flow-esign"><label for="esign">Full Name</label><input id="esign" type="text"></div>
+  <fieldset><legend>Acknowledgment</legend><label for="ack">Full Name</label><input id="ack" type="text"></fieldset>
+  <fieldset><legend>Certification and signature</legend><fieldset>
+    <label for="outer">Legal name</label><input id="outer" type="text">
+  </fieldset></fieldset>
+  <div><label for="resumator-eeo_disability_signature-value">Your Name</label><input id="resumator-eeo_disability_signature-value" type="text"></div>
+
+  <h3>Emergency contact</h3>
+  <div><label for="e_name">First name</label><input id="e_name" type="text"></div>
+  <div><label for="e_phone">Phone</label><input id="e_phone" type="text"></div>
+  <h3>Professional references</h3>
+  <div><label for="r_company">Current company</label><input id="r_company" type="text"></div>
+  <div><label for="r_email">Email</label><input id="r_email" type="text"></div>
+
+  <h3>Voluntary Self-Identification of Disability</h3>
+  <div><label for="disability">Disability status</label>
+    <select id="disability"><option value="0">-- No answer --</option><option>Yes, I have a disability</option><option>No, I do not have a disability</option><option>I do not wish to answer</option></select></div>
+  <div><label for="who">Name</label><input id="who" type="text"></div>
+  <div><label for="resumator-eeo_disability_date-value">Date available</label><input id="resumator-eeo_disability_date-value" type="text"></div>
+  <button type="submit">Submit</button>
+</form>

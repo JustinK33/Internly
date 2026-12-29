@@ -14,5 +14,6 @@
   "blockers": ["Required and not filled: Why us?"],
   "submitInSeconds": null,
   "auto": false,
+  "canFill": false,
   "learned": [{"question": "Why us?", "answer": "Because."}]
 }

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>.drawn{position:absolute;opacity:0;width:0;height:0}.overlay{position:fixed;inset:0;background:rgba(0,0,0,.4)}</style>
+<form>
+  <section><h2>Personal information</h2>
+    <div><label><span><strong>*</strong><span id="firstname_label">First name</span></span><input id="firstname" name="firstname" aria-labelledby="firstname_label" aria-required="true" required></label></div>
+    <div><label><span><strong>*</strong><span id="email_label">Email</span></span><input id="email" name="email" type="email" aria-labelledby="email_label" aria-required="true" required></label></div>
+    <input id="city" name="city" aria-hidden="true" tabindex="-1">
+    <div><span id="photo_label">Photo</span><label for="input_files_photo">Choose file</label><input id="input_files_photo" tabindex="-1" type="file" aria-labelledby="photo_label" accept="image/jpeg,image/png"></div>
+  </section>
+  <section><h2>Profile</h2>
+    <div><span><strong>*</strong><span id="resume_label">Resume</span></span><div data-role="preview" id="preview"></div>
+      <label for="input_files_resume" id="description_resume">Choose file</label> <span>or drag and drop here</span>
+      <input data-ui="resume" tabindex="-1" id="input_files_resume" type="file" aria-labelledby="resume_label description_resume" required></div>
+  </section>
+  <section><h2>Details</h2>
+    <div><span><strong>*</strong><span id="q1_label">Are you authorized to work lawfully in the United States?</span></span>
+      <fieldset role="radiogroup" data-ui="QA_1" aria-labelledby="q1_label">
+        <div role="radio" aria-checked="false" aria-required="true"><label><input class="drawn" aria-required="true" required id="r1" tabindex="-1" aria-hidden="true" type="radio" name="QA_1" value="true"><span>YES</span></label></div>
+        <div role="radio" aria-checked="false" aria-required="true"><label><input class="drawn" aria-required="true" required id="r2" tabindex="-1" aria-hidden="true" type="radio" name="QA_1" value="false"><span>NO</span></label></div>
+      </fieldset></div>
+    <div><span><strong>*</strong><span id="q2_label">Which of these do you know?</span></span>
+      <div role="group" data-ui="QA_2" aria-labelledby="q2_label">
+        <label><div role="checkbox" aria-checked="false" aria-required="true"><input class="drawn" aria-required="true" tabindex="-1" aria-hidden="true" type="checkbox" name="671"></div><span>Python</span></label>
+        <label><div role="checkbox" aria-checked="false" aria-required="true"><input class="drawn" aria-required="true" tabindex="-1" aria-hidden="true" type="checkbox" name="672"></div><span>Swift</span></label>
+      </div></div>
+  </section>
+  <button data-ui="apply-button" type="submit">Submit application</button>
+</form>
+<div class="overlay" role="dialog" aria-label="Cookie Consent"><button type="button" onclick="window.agreed = true">Accept all</button></div>
+<script>
+  window.agreed = false;
+  // The name shows at once and the file goes to storage. A failure clears the whole form.
+  document.getElementById("input_files_resume").onchange = async (e) => {
+    document.getElementById("preview").textContent = e.target.files[0].name;
+    const url = "https://acme-uploads.s3.amazonaws.com/";
+    const answer = await fetch(url, { method: "POST", body: "file" }).catch(() => null);
+    if (!answer?.ok) {
+      document.forms[0].reset();
+      document.getElementById("preview").textContent = "";
+    }
+  };
+  // Radios are checked by the framework, a moment after the click.
+  for (const input of document.querySelectorAll("input[type=radio]")) {
+    input.onclick = (e) => {
+      e.preventDefault();
+      setTimeout(() => (input.checked = true), 800);
+    };
+  }
+  document.forms[0].onsubmit = async (e) => {
+    e.preventDefault();
+    await fetch("/api/apply", { method: "POST", body: "sent" });
+  };
+</script>

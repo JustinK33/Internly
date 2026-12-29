@@ -143,6 +143,11 @@
       },
       "title": "Learned",
       "type": "array"
+    },
+    "canFill": {
+      "default": false,
+      "title": "Canfill",
+      "type": "boolean"
     }
   },
   "required": [

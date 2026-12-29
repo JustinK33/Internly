@@ -32,6 +32,7 @@ def value(label: str, kind: str = "text", **kwargs: object) -> str | None:
         ("When are you graduating? Please list the full month and year", "May 2028"),
         ("End date month", "May"),
         ("End date year", "2028"),
+        ("Phone number (include country code)", "+15550100"),
     ],
 )
 def test_profile_questions(label: str, expected: str) -> None:
@@ -81,11 +82,113 @@ def test_a_blank_sensitive_field_stays_unknown(label: str) -> None:
         ("I agree to receive text messages", "checkbox"),
         ("Acknowledgement of our arbitration agreement", "select"),
         ("Subscribe me to news", "checkbox"),
+        ("Full name (e-sign)", "text"),
+        ("Your name (to sign)", "text"),
+        ("Full name - eSignature", "text"),
+        ("Sign here", "text"),
+        ("Type your name to sign below", "text"),
+        ("Sign your name", "text"),
+        ("eSignature", "text"),
+        ("E-sign", "text"),
+        ("Type your full name to sign", "text"),
+        ("Initial here", "text"),
+        ("Applicant initial", "text"),
+        ("I hereby declare", "text"),
+        ("I, the undersigned", "text"),
+        ("I've read the policy", "radio"),
+        ("Initials*", "text"),
+        ("Do you need any adjustments for a disability?", "yesno"),
+        ("Do you require adjustments to the interview process?", "yesno"),
+        ("Will you need assistance with the application?", "yesno"),
+        ("Do you need assistance during the interview?", "yesno"),
+        ("Do you require reasonable accommodation?", "yesno"),
+        ("Accommodation request", "text"),
     ],
 )
 def test_consent_is_never_given(label: str, kind: str) -> None:
     result = resolve(Question(label, kind), request(answers=[(label, "Yes")]))
     assert result.value is None and result.never
+
+
+def test_an_affirmative_action_question_is_not_consent() -> None:
+    label = "As an affirmative action employer we ask: veteran status"
+    assert value(label, "select") == "No"
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Middle initials",
+        "Attestation experience",
+        "Can you accommodate night shifts?",
+        "Have you worked in accommodation?",
+    ],
+)
+def test_a_word_that_only_looks_like_a_promise(label: str) -> None:
+    assert not resolve(Question(label, "text"), request()).never
+
+
+@pytest.mark.parametrize(
+    "label,expected",
+    [
+        ("Primary phone (no extension)", "+15550100"),
+        ("Phone number without extension", "+15550100"),
+        ("Email (we will use this to reference your application)", "sam@example.com"),
+    ],
+)
+def test_your_own_contact_details_are_still_given(label: str, expected: str) -> None:
+    assert value(label) == expected
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Manager's phone",
+        "Guardian email",
+        "Parent phone number",
+        "Recommender email",
+        "Professor's email",
+        "Ref 1 phone",
+        "Contact 2 email",
+    ],
+)
+def test_somebody_elses_contact_details_are_left_to_you(label: str) -> None:
+    assert value(label) is None
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Do you have temporary work authorisation?",
+        "Are you authorized to work in the US on a temporary basis?",
+    ],
+)
+def test_temporary_authorization_is_left_to_you(label: str) -> None:
+    assert value(label, "yesno") is None
+
+
+@pytest.mark.parametrize(
+    "title,signed",
+    [
+        ("Electronic Signature of Applicant", True),
+        ("Applicant Certification Statement", True),
+        ("Applicant Acknowledgement and Agreement", True),
+        ("Certification Engineer Intern", False),
+        ("Signature Aviation - Intern", False),
+    ],
+)
+def test_the_title_of_a_signature_block(title: str, signed: bool) -> None:
+    question = Question("Full name", "text", section=title)
+    assert resolve(question, request()).never == signed
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Name", "Full name", "Your name", "First name", "Legal last name", "Current company"],
+)
+def test_a_name_under_references_is_not_yours(label: str) -> None:
+    question = Question(label, "text", section="Professional references")
+    assert resolve(question, request(answers=[(label, "Yes")])).value is None
 
 
 def test_demographic_modes() -> None:
@@ -161,6 +264,8 @@ def test_salary(label: str, pay: str, settings: dict[str, str], expected: str | 
         ("Decline to answer", ["Male", "I don't wish to answer"], 1),
         ("United States", ["United States +1", "United Kingdom +44"], "United States +1"),
         ("Maybe", ["Yes", "No"], None),
+        ("No", ["-- No answer --", "No, I do not have a disability"], 1),
+        ("No", ["-- No answer --"], None),
         ("No", ["OPT", "H1B", "TN", "None", "Other"], "None"),
         ("Bachelor of Science", ["Associate's Degree", "Bachelor's Degree"], 1),
         ("BS", ["Bachelor's Degree", "Master's Degree"], 0),

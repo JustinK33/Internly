@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9}
+  .hide{display:none}
+  fieldset{margin:0}
+</style>
+<form>
+  <fieldset><legend>Resume/CV</legend><input type="file" accept=".pdf,.doc,.docx,.txt"><div id="attached"></div></fieldset>
+  <fieldset><legend>Contact Information</legend>
+    <div><label for="Contact_Information_firstname">First Name</label><input id="Contact_Information_firstname" aria-required="true"></div>
+    <div><label for="Contact_Information_email">Email</label><input id="Contact_Information_email" aria-required="true"></div>
+  </fieldset>
+  <fieldset><legend>Application Questions</legend>
+    <div><label id="Application_Questions_1_label" for="Application_Questions_1">Will you require sponsorship for an employment Visa?</label>
+      <div role="radiogroup" id="Application_Questions_1" aria-labelledby="Application_Questions_1_legend">
+        <div><input id="a1" name="Application_Questions_1" type="radio" readonly aria-required="true" value="0.0"><label for="a1" aria-hidden="true">Yes</label></div>
+        <div><input id="a2" name="Application_Questions_1" type="radio" readonly aria-required="true" value="1.0"><label for="a2" aria-hidden="true">No</label></div>
+      </div></div>
+    <div><label id="Application_Questions_q_customWorkAuth_label">Are you legally authorized to work in the country of the job for which you are applying?</label>
+      <input id="input-19" aria-controls="list-17" aria-expanded="false" aria-labelledby="Application_Questions_q_customWorkAuth_label" aria-required="true" role="combobox" placeholder="Select" data-options="Yes|No"></div>
+    <div><label id="Application_Questions_q_prefPronoun_label">Preferred Pronoun</label>
+      <input id="input-7" aria-controls="list-5" aria-expanded="false" aria-labelledby="Application_Questions_q_prefPronoun_label" aria-required="false" role="combobox" placeholder="Select" data-options="He/Him/His|She/Her/Hers"></div>
+    <div><label for="q_preferredName">Preferred First Name</label><input id="q_preferredName" aria-required="false" autocomplete="one-time-code"></div>
+    <div><label for="q_disclaimer">Please sign by typing your full legal name</label><input id="q_disclaimer" aria-required="true"></div>
+    <div><label for="q_accommodations">Please list the details of your request. If no disability or religious accommodation is required, enter N/A.</label><input id="q_accommodations" aria-required="true"></div>
+  </fieldset>
+  <fieldset><legend>Voluntary Self Identification Questions</legend>
+    <div><label id="q_custGender_label">Sex</label>
+      <input id="input-58" aria-controls="list-56" aria-expanded="false" aria-labelledby="q_custGender_label" aria-required="true" role="combobox" placeholder="Select" data-options="Female|Male|I choose not to disclose"></div>
+  </fieldset>
+  <textarea id="g-recaptcha-response-1" name="g-recaptcha-response" class="hide"></textarea>
+  <button data-test-id="submitApplicationButton" type="submit">Submit application</button>
+</form>
+<div class="overlay" role="dialog" aria-label="Welcome"><button type="button">×</button></div>
+<div class="overlay hide" id="notice" role="dialog" aria-label="Privacy Notice and Security Agreement">
+  <p>By clicking I Agree, you consent.</p><button id="confirmUploadResume" type="button">I Agree</button>
+</div>
+<script>
+  window.agreed = false;
+  const file = document.querySelector("input[type=file]");
+  file.onchange = () => document.getElementById("notice").classList.remove("hide");
+  document.getElementById("confirmUploadResume").onclick = () => {
+    window.agreed = true;
+    document.getElementById("notice").classList.add("hide");
+    document.getElementById("attached").textContent = file.files[0].name;
+  };
+  for (const input of document.querySelectorAll("[role=combobox]")) {
+    let list;
+    const close = () => { list?.remove(); list = null; input.setAttribute("aria-expanded", "false"); };
+    const open = () => {
+      close();
+      list = document.createElement("ul");
+      list.id = input.getAttribute("aria-controls");
+      list.setAttribute("role", "listbox");
+      for (const text of input.dataset.options.split("|")) {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.setAttribute("role", "option");
+        option.textContent = text;
+        option.onmousedown = (e) => e.preventDefault();
+        option.onclick = () => { input.value = text; close(); };
+        list.append(option);
+      }
+      input.after(list);
+      input.setAttribute("aria-expanded", "true");
+    };
+    input.addEventListener("click", open);
+    input.addEventListener("keydown", (e) => { if (e.key === "ArrowDown") open(); if (e.key === "Escape") close(); });
+    input.addEventListener("blur", close);
+  }
+  document.forms[0].onsubmit = async (e) => {
+    e.preventDefault();
+    await fetch("/api/application/v2/submit", { method: "POST", body: "sent" });
+    history.pushState({}, "", "/careers/apply/success");
+    document.forms[0].remove();
+  };
+</script>
