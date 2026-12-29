@@ -20,19 +20,105 @@ Others are added only when you say you have them.
 
 Openings from the Simplify list arrive without a description, so Internly reads it from the posting's own page.
 Many sites publish it and some do not, in which case you can paste it.
+What you paste is saved with the opening, and you can edit or remove it under Resume score.
+A site that asks for a person, such as IBM's careers site, is left for you to read and paste.
+Nothing tries to get past a bot check.
+Paycor asks automated tools to stay away, so its page is read only when you press Read description.
 
 ## Auto fill
 
-The Auto fill button shows for Greenhouse, Lever and Ashby postings.
+The Auto fill button shows for Greenhouse, Lever and Ashby postings, and for JazzHR, Jobvite, Paycor, Eightfold and Workable postings.
 It opens Google Chrome, which must be installed, attaches the best scoring resume and fills what it can.
 By default it then stops, and you check the form and press Submit.
 
 It answers from your profile first, then from answers you saved, and otherwise leaves the question to you.
 Work authorization and demographics are only answered from what you set.
-Consent, certification and signature boxes are never ticked.
+Consent, certification and signature boxes are never ticked, and nothing is typed into a signature block.
+Accommodation questions, "If yes" follow ups and questions about a reference's or emergency contact's details are left to you.
+Passwords, social security numbers, dates of birth and security answers are never saved from a form.
+Hidden bot traps are left empty.
 It creates no accounts and does not solve CAPTCHAs.
 
 Salary comes from the posting's range when it has one, and is never below your lowest rate.
+
+### Sites filled for your review only
+
+JazzHR, Jobvite, Paycor, Eightfold and Workable are never submitted for you, whatever your settings.
+Press Submit yourself, then press Mark applied.
+Internly only reports a submission by itself on Eightfold, which has a confirmation address it knows.
+The tab is never closed because you took long.
+
+- Jobvite, Paycor and Workable upload the resume as soon as it is attached, before you press Submit.
+  Workable sends it to its file storage, and clears the form if that fails.
+  A dry run therefore attaches nothing on Workable.
+- A file that did not arrive is listed as required and left for you.
+- If you close the tab before pressing Mark applied, the run waits for your word.
+- Jobvite asks more questions on a second page, which you answer yourself.
+- Paycor postings that ask screening questions first are not filled.
+- Some Eightfold employers show a privacy notice when a resume is attached.
+  Read it in Chrome and press I Agree yourself, or the resume is not sent.
+  The site may then rewrite fields from your resume, so check them.
+- A welcome or cookie notice is left open for you.
+- ClearCompany is not supported, because its forms start a candidate account or show one page at a time.
+
+### Sites you sign in to
+
+No real platform is on yet, so the button does not show for Workday, SuccessFactors, ADP, Avature, Oracle and the others.
+Nobody has seen their forms.
+
+On a platform that is on, Auto fill opens the posting and types nothing.
+You sign in, open the application form and press Fill this page on each step.
+You press every Next and Submit yourself, then press Mark applied.
+
+- Only empty fields are filled, and a file that is already there is not attached again.
+- Nothing is typed on a sign in or registration page, on a page Internly does not know, or outside the employer's application site.
+- Popups and new tabs opened from the application follow the same rules.
+- What you type is never saved as an answer, and nothing is reported as submitted.
+- The tab is never closed because you took long, and Cancel asks before closing it.
+- Your details and files for the run are kept in memory until it ends, so restarting the app ends the run.
+- Starting another run does not clear the cookies while such a tab is open, even with that setting off.
+- A dry run blocks the sign in too.
+
+### Turning a platform on
+
+Each platform is one small change, made after its blank form has been seen.
+
+1. Open the blank application form, and before typing anything save each step with Chrome's File, Save Page As, "Webpage, Complete".
+   Note the address of each step and of the posting.
+2. Keep the saved pages outside this repository.
+   Later steps can hold personal data.
+3. Write a sanitized fixture by hand in `services/apply/tests/fixtures/` with only the form's structure, and a failing test beside the ones in `tests/test_signin.py`.
+4. Add the site to `SIGN_IN` in `services/apply/src/apply/sites.py`:
+
+   ```python
+   WORKDAY = Site(
+       "workday",
+       "",  # nothing is ever submitted
+       None,
+       auto=False,
+       hosts=r"...",  # full match on the host of a posting
+       form_hosts=r"...",  # only if a form lives on another host
+       steps=(Step(r"...", "[data-step=info]", has_file="[data-attached]"),),
+   )
+   SIGN_IN = (WORKDAY,)
+   ```
+
+   This is a shape to copy, not Workday's real addresses or selectors.
+   A form's host must be the posting's own or match `form_hosts`, so name exact hosts and never match other employers' tenants.
+   Where many employers share a host, the path or the marker must name the employer, or another employer's form would pass.
+   The path is a full match without its outer slashes.
+   The marker is plain CSS for the one visible element that holds that step's questions and is on no other page.
+   Each step needs its own entry, and steps may share a path.
+   `has_file` shows that a resume is already attached, also one from an earlier application.
+   A sign in page told apart only by its query string is not recognized by its address, so check that the marker is not on it.
+   Add a name to `TITLES` if it is more than the capitalized word.
+5. Add the same `hosts` pattern to `AutofillSupport.signInHosts` in `Sources/Internly/Apply.swift`.
+6. Update the two tests that say none is on: `test_only_the_made_up_site_is_a_sign_in_site` and the `signInHosts.isEmpty` check in `Tests/InternlyTests/ApplyChecks.swift`.
+   `test_a_review_only_site_is_never_submitted_for_you` lists the review only sites.
+7. Check on the fixture what would be filled.
+   Controls drawn as buttons are not seen, and frames are not filled.
+   Inside work experience blocks "Location" is left alone, but check how dates there are answered.
+   Where a block repeats, every "Company" or "School" gets your first entry again, so keep such blocks out of the marker or check them.
 
 ### Automatic submission
 
