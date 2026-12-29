@@ -16,6 +16,8 @@ import Foundation
 func verifyATS() throws {
   verifyResumeRanking()
   verifyDescriptionBlocks()
+  try verifyPastedDescription()
+  verifyReadOnRequest()
   // The sample the service's own tests validate, so the two sides cannot drift apart.
   let sample = URL(fileURLWithPath: "services/ats/contract/result.sample.json")
   let result = try JSONDecoder().decode(ATSResult.self, from: Data(contentsOf: sample))
@@ -35,6 +37,42 @@ func verifyATS() throws {
   precondition(profile.skillList == ["Python", "SQL"])
   profile.addSkills(["AWS"])
   precondition(profile.skillList == ["Python", "SQL", "AWS"] && profile.dismissedSkills.isEmpty)
+}
+
+// What you paste is saved with the opening, and a later scan must not wipe it.
+func verifyPastedDescription() throws {
+  var library = Library()
+  let scanned = Job(company: "IBM", title: "Intern", link: "https://x.example/job/1")
+  _ = library.merge(scanned)
+  let id = library.jobs[0].id
+  library.paste("  Python and SQL  ", for: id)
+  var again = scanned
+  _ = library.merge(again)
+  again.details = "A short feed summary"
+  _ = library.merge(again)
+  precondition(library.jobs.count == 1 && library.jobs[0].details == "Python and SQL")
+  precondition(library.jobs[0].pasted == true)
+
+  let saved = try JSONDecoder().decode(Library.self, from: JSONEncoder().encode(library))
+  precondition(saved.jobs[0].details == "Python and SQL" && saved.jobs[0].pasted == true)
+
+  // Removed, the next scan fills it again
+  library.paste("", for: id)
+  precondition(library.jobs[0].details.isEmpty && library.jobs[0].pasted == nil)
+  _ = library.merge(again)
+  precondition(library.jobs[0].details == "A short feed summary")
+  // A scan without a description keeps the one already there
+  _ = library.merge(scanned)
+  precondition(library.jobs[0].details == "A short feed summary")
+}
+
+// Paycor asks automated tools to stay away, so its page is read only when you ask.
+func verifyReadOnRequest() {
+  func asks(_ link: String) -> Bool { Job(company: "A", title: "B", link: link).readOnRequest }
+  precondition(asks("https://recruitingbypaycor.com/career/JobIntroduction.action?id=1"))
+  precondition(asks("https://www.RecruitingByPaycor.com./career/x"))
+  precondition(!asks("https://evilrecruitingbypaycor.com/x"))
+  precondition(!asks("https://jobs.lever.co/a/b") && !asks(""))
 }
 
 func verifyDescriptionBlocks() {

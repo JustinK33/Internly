@@ -19,6 +19,7 @@ struct ApplyRun: Decodable, Equatable {
   var submitInSeconds: Int?
   var auto = false
   var learned = [Learned]()
+  var canFill = false  // you sign in and open the form, then ask for each page to be filled
 
   static let finished = ["submitted", "failed", "cancelled"]
   var isFinished: Bool { Self.finished.contains(status) }
@@ -64,10 +65,29 @@ struct ApplyRequest: Encodable {
 }
 
 enum AutofillSupport {
+  // Why Fill this page did not start.
+  static func fillFailure(_ error: Error) -> String {
+    switch error as? ServiceError {
+    case .failed("status 409"), .failed("status 404"):
+      "This page can no longer be filled. The tab may have been closed."
+    default: "The apply service did not answer."
+    }
+  }
+
+  // Sites you sign in to, mirrors SIGN_IN in sites.py. None until its blank form has been seen.
+  static let signInHosts = [String]()
+
   // Mirrors services/apply/src/apply/sites.py, so the button only shows where it can work.
-  static func supports(link: String, source: String) -> Bool {
+  static func supports(link: String, source: String, signIn: [String] = signInHosts) -> Bool {
     guard let url = link.web, let host = url.host else { return false }
     let path = url.path.split(separator: "/")
+    let lowered = host.lowercased()
+    if signIn.contains(where: {
+      lowered.range(of: "^(\($0))$", options: .regularExpression) != nil
+    }) {
+      return true
+    }
+    if withoutAccount(url) { return true }
     if host.range(of: #"^(job-)?boards(\.eu)?\.greenhouse\.io$"#, options: .regularExpression)
       != nil
     {
@@ -75,6 +95,35 @@ enum AutofillSupport {
     }
     if host == "jobs.lever.co" || host == "jobs.ashbyhq.com" { return path.count >= 2 }
     return source.hasPrefix("greenhouse:") && (url.query?.contains("gh_jid=") ?? false)
+  }
+
+  // The sites filled for review only, see _without_account in sites.py.
+  private static func withoutAccount(_ url: URL) -> Bool {
+    let host = url.host?.lowercased() ?? ""
+    var path = url.path(percentEncoded: true)
+    path = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+
+    func matches(_ text: String, _ pattern: String) -> Bool {
+      text.range(of: "^(\(pattern))$", options: .regularExpression) != nil
+    }
+    func on(_ hosts: String, _ paths: String) -> Bool {
+      matches(host, hosts) && matches(path, paths)
+    }
+    func value(_ name: String, _ pattern: String) -> Bool {
+      matches(items.first { $0.name == name }?.value ?? "", pattern)
+    }
+
+    if on(#"[a-z0-9-]+\.applytojob\.com"#, "apply/[A-Za-z0-9]+(/[^/]+)?") { return true }
+    if on(#"jobs\.jobvite\.com"#, "[A-Za-z0-9_-]+/job/[A-Za-z0-9]+(/apply)?") { return true }
+    if on(
+      #"(www\.)?recruitingbypaycor\.com"#, #"career/(JobIntroduction|SubmitResume)\.action"#)
+    {
+      return value("clientId", "[A-Za-z0-9]+") && value("id", "[A-Za-z0-9]+")
+    }
+    if on(#"[a-z0-9-]+\.eightfold\.ai"#, "careers/job/[0-9]+") { return true }
+    if on(#"[a-z0-9-]+\.eightfold\.ai"#, "careers/apply") { return value("pid", "[0-9]+") }
+    return on(#"apply\.workable\.com"#, "[A-Za-z0-9_-]+/j/[A-Za-z0-9]+(/apply)?")
   }
 }
 
@@ -88,6 +137,12 @@ extension ServiceClient {
   }
   func holdApplication(_ id: String) async throws -> ApplyRun {
     try decode(ApplyRun.self, from: await send("POST", "/v1/applications/\(id)/hold"))
+  }
+  func markApplied(_ id: String) async throws -> ApplyRun {
+    try decode(ApplyRun.self, from: await send("POST", "/v1/applications/\(id)/applied"))
+  }
+  func fillPage(_ id: String) async throws -> ApplyRun {
+    try decode(ApplyRun.self, from: await send("POST", "/v1/applications/\(id)/fill"))
   }
   func deleteApplication(_ id: String) async throws {
     _ = try await send("DELETE", "/v1/applications/\(id)")

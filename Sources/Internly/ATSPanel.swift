@@ -8,11 +8,12 @@ struct ATSPanel: View {
   @State private var failure = ""
   @State private var loading = false
   @State private var draft = ""
+  @State private var editing = false
   @State private var attempt = 0
 
   private var resumes: [Document] { store.profile.documents.filter { $0.kind == .resume } }
   private var result: ATSResult? { scored.first?.result }
-  private var description: String { store.descriptions[job.id] ?? job.details }
+  private var description: String { store.about(job) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -23,11 +24,58 @@ struct ATSPanel: View {
           Text(resume.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
       }
-      content
+      if store.isPasted(job) && !editing {
+        HStack {
+          Text("Using the description you pasted.").font(.caption).foregroundStyle(.secondary)
+          Spacer()
+          Button("Edit") {
+            draft = description
+            editing = true
+          }.accessibilityLabel("Edit the pasted description")
+          Button("Remove") { store.paste("", for: job) }
+            .accessibilityLabel("Remove the pasted description")
+        }
+      }
+      if editing { editor } else { content }
     }
     .frame(maxWidth: .infinity, alignment: .leading).box(20)
     .task(id: "\(choiceID)|\(description.hashValue)|\(attempt)") {
       await load()
+    }
+    // What was typed for one opening is never saved to another.
+    .onChange(of: job.id) {
+      draft = ""
+      editing = false
+    }
+  }
+
+  private var pasteHint: String {
+    if let why = store.missingDescriptions[job.id] {
+      // Some reasons already say to paste, so it is not said twice.
+      return why.localizedCaseInsensitiveContains("paste")
+        ? why : why + " Paste it here to score against it."
+    }
+    return job.readOnRequest
+      ? "Press Read description under About the role, or paste it here to score against it."
+      : "This opening has no description. Paste it here to score against it."
+  }
+
+  @ViewBuilder private var editor: some View {
+    TextEditor(text: $draft).font(.body).frame(height: 100).scrollContentBackground(.hidden)
+      .padding(6).background(Color.base, in: RoundedRectangle(cornerRadius: 6))
+      .accessibilityLabel("Job description")
+    HStack {
+      Button(editing ? "Save" : "Score") {
+        store.paste(draft, for: job)
+        draft = ""
+        editing = false
+      }.disabled(draft.clean.isEmpty)
+      if editing {
+        Button("Cancel") {
+          draft = ""
+          editing = false
+        }
+      }
     }
   }
 
@@ -41,15 +89,9 @@ struct ATSPanel: View {
     } else if loading || (description.clean.isEmpty && store.awaitingDescription(job)) {
       ProgressView().controlSize(.small)
     } else if description.clean.isEmpty {
-      Text(
-        (store.missingDescriptions[job.id] ?? "This opening has no description.")
-          + " Paste it here to score against it."
-      )
-      .foregroundStyle(.secondary)
-      TextEditor(text: $draft).font(.body).frame(height: 100).scrollContentBackground(.hidden)
-        .padding(6).background(Color.base, in: RoundedRectangle(cornerRadius: 6))
-        .accessibilityLabel("Job description")
-      Button("Score") { store.descriptions[job.id] = draft }.disabled(draft.clean.isEmpty)
+      Text(pasteHint)
+        .foregroundStyle(.secondary)
+      editor
     } else if !failure.isEmpty {
       Text("Scoring is unavailable. " + failure).foregroundStyle(.orange)
       Button("Retry") { attempt += 1 }
@@ -185,9 +227,29 @@ extension Store {
     return client
   }
 
+  // What you pasted, then what the posting's page says, then what came with the opening.
+  func about(_ job: Job) -> String {
+    let saved = db.jobs.first { $0.id == job.id } ?? job
+    return saved.pasted == true ? saved.details : descriptions[job.id] ?? saved.details
+  }
+
+  func isPasted(_ job: Job) -> Bool {
+    db.jobs.first { $0.id == job.id }?.pasted == true
+  }
+
+  func paste(_ text: String, for job: Job) {
+    db.paste(text, for: job.id)
+    save()
+  }
+
   // The posting's own page has the headings and lists that the feeds flatten.
-  func loadDescription(_ job: Job) async {
-    guard descriptions[job.id] == nil, missingDescriptions[job.id] == nil else { return }
+  // `asked` is true only for a click, which some sites need.
+  func loadDescription(_ job: Job, asked: Bool = false) async {
+    guard !isPasted(job), descriptions[job.id] == nil, missingDescriptions[job.id] == nil,
+      asked || !job.readOnRequest
+    else { return }
+    readingDescriptions.insert(job.id)  // the button shows progress meanwhile
+    defer { readingDescriptions.remove(job.id) }
     guard let link = job.link.web else {
       missingDescriptions[job.id] = "This opening has no link."
       return
@@ -196,12 +258,14 @@ extension Store {
       let (text, reason) = try await atsClient().description(of: link.absoluteString)
       if text.isEmpty { missingDescriptions[job.id] = reason } else { descriptions[job.id] = text }
     } catch {
+      if Task.isCancelled { return }  // you moved on, so try again next time
       missingDescriptions[job.id] = "The description could not be fetched."
     }
   }
 
   func awaitingDescription(_ job: Job) -> Bool {
-    descriptions[job.id] == nil && missingDescriptions[job.id] == nil
+    !job.readOnRequest && !isPasted(job) && descriptions[job.id] == nil
+      && missingDescriptions[job.id] == nil
   }
 
   // Every resume scored against the posting, best first. Only the default one when you

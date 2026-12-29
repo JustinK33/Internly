@@ -117,7 +117,7 @@ struct Discover: View {
                         VStack(alignment: .leading, spacing: 5) {
                           Text(j.title).font(.headline)
                           Text(j.location + " · " + j.modeLabel)
-                          Text(j.session + " · " + j.pay)
+                          Text([j.session, j.pay].filter { !$0.isEmpty }.joined(separator: " · "))
                           HStack {
                             Text(j.dateLabel)
                             if Date().timeIntervalSince(j.opened ?? j.seen) < 86400 {
@@ -226,7 +226,7 @@ struct JobDetails: View {
           Button("Auto fill") { Task { await store.autofill(job) } }
             .disabled(store.runs[job.id].map { !$0.isFinished } ?? false)
         }
-        Button("✓ Mark applied") { store.move(job.id, .applied) }
+        Button("✓ Mark applied") { store.markApplied(job) }
         Button("× Dismiss") {
           store.undoJobs = [job]
           var j = job
@@ -265,11 +265,20 @@ struct JobDetails: View {
       if let run = store.runs[job.id] { AutofillPanel(store: store, job: job, run: run) }
       ATSPanel(store: store, job: job)
       Text("About the role").font(.title2.bold())
-      let about = store.descriptions[job.id] ?? job.details
+      let about = store.about(job)
       DescriptionText(text: about)
       if about.isEmpty, let why = store.missingDescriptions[job.id] {
         Text(why).foregroundStyle(.secondary)
-        Button("Try again") { store.missingDescriptions[job.id] = nil }
+        Button("Try again") {
+          store.missingDescriptions[job.id] = nil
+          if job.readOnRequest { Task { await store.loadDescription(job, asked: true) } }
+        }
+      } else if about.isEmpty, job.readOnRequest {
+        if store.readingDescriptions.contains(job.id) {
+          ProgressView().controlSize(.small)
+        } else {
+          Button("Read description") { Task { await store.loadDescription(job, asked: true) } }
+        }
       }
     }.frame(maxWidth: .infinity, alignment: .leading)
       .task(id: "\(job.id)|\(store.awaitingDescription(job))") { await store.loadDescription(job) }

@@ -33,7 +33,13 @@ struct AutofillSettings: Codable, Equatable {
   var keepRecords = true
   var recordDays = 90
 
+  // Where Internly may submit for you. The other sites are filled for your review only.
   static let sites = ["greenhouse", "lever", "ashby"]
+
+  // A confirmation on a site is what unlocks auto submit for it.
+  mutating func unlock(_ site: String) {
+    if Self.sites.contains(site) && !unlockedSites.contains(site) { unlockedSites.append(site) }
+  }
 
   init() {}
 

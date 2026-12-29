@@ -101,6 +101,7 @@ struct Job: Codable, Identifiable, Hashable {
   var title: String
   var link = "", posting = "", req = "", source = "", location = "", mode = "", session = "",
     pay = "", details = ""
+  var pasted: Bool?  // `details` is what you pasted, which no scan replaces
   var seen = Date(), opened: Date?, checked: Date?
   var employerID: String?
   var hidden = false
@@ -241,6 +242,12 @@ struct Job: Codable, Identifiable, Hashable {
   var modeKnown: Bool { ["Remote", "Hybrid", "Onsite"].contains(mode) }
   var modeLabel: String { modeKnown ? mode : "Onsite, Hybrid, Remote" }
   func offers(_ work: String) -> Bool { work.isEmpty || !modeKnown || mode == work }
+  // Paycor asks automated tools to stay away, so its page is read only when you ask.
+  var readOnRequest: Bool {
+    var host = link.web?.host()?.lowercased() ?? ""
+    if host.hasSuffix(".") { host.removeLast() }
+    return host == "recruitingbypaycor.com" || host.hasSuffix(".recruitingbypaycor.com")
+  }
   var isFromList: Bool { source.hasPrefix("simplify:") }
   var needsCheck: Bool { !source.isEmpty && !isFromList }
   var postedAt: Date { opened ?? seen }
@@ -358,6 +365,12 @@ struct Library: Codable {
     values[id.uuidString] = nil
     return jobs.remove(at: i)
   }
+  // Your own copy of a description, for a site that cannot be read. An empty one removes it.
+  mutating func paste(_ text: String, for id: UUID) {
+    guard let i = jobs.firstIndex(where: { $0.id == id }) else { return }
+    jobs[i].details = text.clean
+    jobs[i].pasted = jobs[i].details.isEmpty ? nil : true
+  }
   // Adds a posting from a scan. An old one that is not already here is left out, so deleted
   // openings do not come back.
   mutating func take(_ job: Job, now: Date = Date()) -> Bool {
@@ -396,6 +409,10 @@ struct Library: Codable {
         item.priorStage = old.priorStage
         item.path = old.path
         item.response = old.response
+        if j.details.isEmpty || old.pasted == true {
+          item.details = old.details
+          item.pasted = old.pasted
+        }
         jobs[i] = item
       }
       return false

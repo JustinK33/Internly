@@ -34,6 +34,7 @@ extension Store {
       error = "You already applied to this job."
       return
     }
+    appliedRuns.remove(job.id)
     runs[job.id] = ApplyRun(id: "", status: "queued", message: "Starting…")
     do {
       if job.needsCheck, !(await Scanner.verify(job)) {
@@ -42,7 +43,7 @@ extension Store {
       await loadDescription(job)  // which resume to send depends on it
       var resume = profile.defaultDocument(.resume)
       var score: Int?
-      let about = descriptions[job.id] ?? job.details
+      let about = self.about(job)
       if !about.clean.isEmpty, let top = try? await rankResumes(against: about).first,
         top.result.score != nil
       {
@@ -69,9 +70,18 @@ extension Store {
       guard runs[job.id] != nil else { return }
       runs[job.id] = run
       try? await Task.sleep(for: .seconds(1))
+      // The run then ends, which keeps the record of what was sent.
+      if appliedRuns.contains(job.id) && !AutofillSettings.sites.contains(run.site),
+        (try? await client.markApplied(run.id)) != nil
+      {
+        appliedRuns.remove(job.id)
+      }
       do {
         let next = try await client.application(run.id)
-        if next.status != run.status && (next.status == "ready" || next.status == "needs_you") {
+        // A form you step through says so once, when it opens. After that you are in Chrome.
+        if next.status != run.status && (next.status == "ready" || next.status == "needs_you")
+          && !run.canFill
+        {
           await tell(job, next)
         }
         run = next
@@ -92,7 +102,7 @@ extension Store {
   private func tell(_ job: Job, _ run: ApplyRun) async {
     guard profile.autofill.notify else { return }
     let content = UNMutableNotificationContent()
-    content.title = "Ready for your review"
+    content.title = run.canFill ? "Sign in to continue" : "Ready for your review"
     content.body = job.company + " · " + job.title
     content.sound = .default
     let center = UNUserNotificationCenter.current()
@@ -110,10 +120,7 @@ extension Store {
     runs[job.id] = run
     if profile.autofill.saveAnswers == "always" { for item in run.learned { remember(item) } }
     guard run.status == "submitted" else { return }
-    // A confirmation on a site is what unlocks auto submit for it.
-    if !run.site.isEmpty && !profile.autofill.unlockedSites.contains(run.site) {
-      profile.autofill.unlockedSites.append(run.site)
-    }
+    profile.autofill.unlock(run.site)
     if profile.autofill.keepRecords {
       let record = SentRecord(
         date: Date(), company: job.company, title: job.title, link: job.link,
@@ -128,12 +135,26 @@ extension Store {
     if profile.autofill.markApplied { move(job.id, .applied) }
   }
 
+  // A site filled for review only may show no confirmation Internly knows, so this ends its run,
+  // also when the form is still being filled. See follow.
+  func markApplied(_ job: Job) {
+    move(job.id, .applied)
+    if runs[job.id].map({ !$0.isFinished }) ?? false { appliedRuns.insert(job.id) }
+  }
+
   func remember(_ item: Learned) {
     var answer =
       profile.answers.first { $0.question.key == item.question.key }
       ?? Answer(question: item.question)
     answer.answer = item.answer
     profile.answers.upsert(answer)
+  }
+
+  func fillPage(_ jobID: UUID) async {
+    guard let run = runs[jobID], run.canFill, let client = applying.client else { return }
+    do { runs[jobID] = try await client.fillPage(run.id) } catch {
+      self.error = AutofillSupport.fillFailure(error)
+    }
   }
 
   func stopCountdown(_ jobID: UUID) async {

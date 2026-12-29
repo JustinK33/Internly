@@ -5,6 +5,7 @@ struct AutofillPanel: View {
   @Bindable var store: Store
   var job: Job
   var run: ApplyRun
+  @State private var closing = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -12,14 +13,26 @@ struct AutofillPanel: View {
         Text("Auto fill").font(.title2.bold()).accessibilityAddTraits(.isHeader)
         Spacer()
         Button(run.isFinished ? "Close" : "Cancel") {
-          Task { await store.cancelAutofill(job.id) }
+          // Closing a form you stepped through loses what is in it.
+          if run.canFill && !run.isFinished { closing = true } else { cancel() }
         }.accessibilityHint(run.isFinished ? "" : "Closes the tab in Chrome")
+          .confirmationDialog("Close the application in Chrome?", isPresented: $closing) {
+            Button("Close the tab", role: .destructive) { cancel() }
+          } message: {
+            Text("Anything on the form that the site has not saved is lost.")
+          }
       }
       HStack(spacing: 10) {
         if run.isWorking { ProgressView().controlSize(.small) }
         Text(title).font(.headline).foregroundStyle(color)
       }
       if !run.message.isEmpty { Text(run.message).foregroundStyle(.secondary) }
+      if run.canFill && !run.isFinished {
+        Button("Fill this page") { Task { await store.fillPage(job.id) } }
+          .buttonStyle(.borderedProminent)
+          .disabled(run.isWorking)
+          .accessibilityHint("Fills the empty fields of the page open in Chrome")
+      }
       if let seconds = run.submitInSeconds {
         HStack {
           Text("Submitting in \(seconds) second\(seconds == 1 ? "" : "s")").monospacedDigit()
@@ -50,10 +63,15 @@ struct AutofillPanel: View {
     }.frame(maxWidth: .infinity, alignment: .leading).box(20)
   }
 
+  private func cancel() { Task { await store.cancelAutofill(job.id) } }
+
   private var title: String {
-    switch run.status {
+    if run.canFill && run.status == "needs_you" && run.fields.isEmpty {
+      return "Waiting for you in Chrome"
+    }
+    return switch run.status {
     case "queued": "Waiting to start"
-    case "filling": "Filling the form in Chrome"
+    case "filling": run.canFill ? "Filling this page" : "Filling the form in Chrome"
     case "needs_you": "Needs you"
     case "ready": "Ready for your review"
     case "countdown": "Everything is filled"

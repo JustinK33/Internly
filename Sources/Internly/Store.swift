@@ -40,9 +40,11 @@ enum Panel: Identifiable {
   let service = ServiceProcess.scraper()
   let ats = ServiceProcess.bundled("ats")  // started the first time a score is wanted
   let applying = Store.applyService()  // started the first time you auto fill
+  var appliedRuns = Set<UUID>()  // marked applied while auto fill was still open
   var runs = [UUID: ApplyRun]()  // auto fill, by opening
   var descriptions = [UUID: String]()  // fetched from the posting's page, or pasted
   var missingDescriptions = [UUID: String]()  // why one could not be fetched
+  var readingDescriptions = Set<UUID>()
   var serviceNote = ""
   var scanNote = ""  // how the scanning is going, shown on the openings line
   var freshness = Freshness()  // how old the openings are, shown next to the count
