@@ -314,7 +314,14 @@ def test_a_review_only_site_is_never_submitted_for_you() -> None:
     settings = request(**GOOD).settings  # type: ignore[arg-type]
     for site in sites.REVIEW_ONLY:
         assert any("review only" in r for r in blockers(settings, site, [NAME], 90, 0, False))
-    assert sites.REVIEW_ONLY == {"jazzhr", "jobvite", "paycor", "eightfold", "workable"}
+    assert sites.REVIEW_ONLY == {
+        "jazzhr",
+        "jobvite",
+        "paycor",
+        "eightfold",
+        "workable",
+        "workday",
+    }
 
 
 def review_run(tmp_path: Path, **settings: Any) -> tuple[Runner, FakeBrowser, Clock, str]:  # noqa: ANN401

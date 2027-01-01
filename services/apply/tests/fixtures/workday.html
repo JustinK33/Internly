@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<div data-automation-id="applyFlowPage">
+<div data-automation-id="applyFlowMyInfoPage">
+  <div data-automation-id="formField-source">
+    <label for="source">How Did You Hear About Us?<abbr>*</abbr></label>
+    <div><button type="button" aria-haspopup="listbox" id="source" data-options="Job Board|LinkedIn">Select One</button><input type="text" style="width:1px"></div>
+  </div>
+  <div data-automation-id="formField-legalName--firstName">
+    <label for="first">First Name<abbr>*</abbr></label><input type="text" id="first" aria-required="true">
+  </div>
+  <div data-automation-id="formField-countryRegion">
+    <label for="state">State<abbr>*</abbr></label>
+    <div><button type="button" aria-haspopup="listbox" id="state" data-options="Illinois|New Jersey" aria-label="State Select One Required">Select One</button><input type="text" style="width:1px"></div>
+  </div>
+  <ul role="listbox" data-automation-id="selectedItemList"><li role="option">United States of America (+1)</li></ul>
+  <div data-automation-id="formField-countryPhoneCode">
+    <label for="code">Country Phone Code<abbr>*</abbr></label>
+    <input id="code" data-uxi-widget-type="selectinput" aria-required="true">
+  </div>
+</div>
+</div>
+<button type="button" id="next">Save and Continue</button>
+<script>
+  window.pressed = [];
+  document.getElementById("next").onclick = () => window.pressed.push("next");
+  let list;
+  const close = (button) => { list?.remove(); list = null; button.removeAttribute("aria-controls"); };
+  for (const button of document.querySelectorAll("button[aria-haspopup=listbox]")) {
+    button.onclick = () => setTimeout(() => {
+      close(button);
+      list = document.createElement("ul");
+      list.id = `menu-${button.id}`;
+      list.setAttribute("role", "listbox");
+      for (const text of ["Select One", ...button.dataset.options.split("|")]) {
+        const option = document.createElement("li");
+        option.setAttribute("role", "option");
+        option.textContent = text;
+        option.onclick = () => { button.textContent = text; close(button); };
+        list.append(option);
+      }
+      document.body.append(list);
+      button.setAttribute("aria-controls", list.id);
+    }, 100);
+    button.onkeydown = (e) => { if (e.key === "Escape") close(button); };
+  }
+</script>

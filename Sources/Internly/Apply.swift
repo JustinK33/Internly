@@ -75,8 +75,8 @@ enum AutofillSupport {
     }
   }
 
-  // Sites you sign in to, mirrors SIGN_IN in sites.py. None until its blank form has been seen.
-  static let signInHosts = [String]()
+  // Sites you sign in to, mirrors SIGN_IN in sites.py.
+  static let signInHosts = [#"[a-z0-9-]+(\.[a-z0-9-]+)?\.myworkdayjobs\.com"#]
 
   // Mirrors services/apply/src/apply/sites.py, so the button only shows where it can work.
   static func supports(link: String, source: String, signIn: [String] = signInHosts) -> Bool {

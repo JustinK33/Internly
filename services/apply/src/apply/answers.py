@@ -14,7 +14,8 @@ from apply.salary import salary
 @dataclass(frozen=True)
 class Question:
     label: str
-    kind: str  # text, textarea, select, combobox, radio, checkbox, checkboxes, yesno, file
+    # text, textarea, select, combobox, listbox, radio, checkbox, checkboxes, yesno, file or yours
+    kind: str
     options: tuple[str, ...] = ()
     required: bool = False
     section: str = ""  # the legends and heading above it
@@ -286,6 +287,8 @@ def learnable(question: Question) -> bool:
 def resolve(question: Question, request: ApplyRequest) -> Resolution:
     label = normalize(question.label)
     settings = request.settings
+    if question.kind == "yours":  # a date in parts, or a search box: typing would not pick
+        return Resolution(never=True)
     if _promise(question, label) or _has(label, ACCOMMODATION):
         return Resolution(never=True)
     if _has(label, FOLLOW_UP) or _someone_else(question, label):
@@ -331,6 +334,22 @@ def _saved(label: str, request: ApplyRequest) -> Resolution | None:
     return None
 
 
+_CODES = (
+    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO "
+    "MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY"
+)
+_NAMES = (
+    "alabama,alaska,arizona,arkansas,california,colorado,connecticut,delaware,"
+    "district of columbia,florida,georgia,hawaii,idaho,illinois,indiana,iowa,kansas,"
+    "kentucky,louisiana,maine,maryland,massachusetts,michigan,minnesota,mississippi,"
+    "missouri,montana,nebraska,nevada,new hampshire,new jersey,new mexico,new york,"
+    "north carolina,north dakota,ohio,oklahoma,oregon,pennsylvania,rhode island,"
+    "south carolina,south dakota,tennessee,texas,utah,vermont,virginia,washington,"
+    "west virginia,wisconsin,wyoming"
+)
+US_STATES = dict(zip(_CODES.split(), _NAMES.split(","), strict=True))
+
+
 def choose(value: str, options: tuple[str, ...] | list[str]) -> str | None:
     """The option that means this value, or None. It never settles for a near miss."""
     wanted = normalize(value)
@@ -355,6 +374,10 @@ def choose(value: str, options: tuple[str, ...] | list[str]) -> str | None:
         )
     if level := _degree(wanted):
         same = [o for o, n in named if _degree(n) == level]
+        if same:
+            return only(same)
+    if state := US_STATES.get(value):
+        same = [o for o, n in named if n == state]
         if same:
             return only(same)
     words = set(wanted.split())

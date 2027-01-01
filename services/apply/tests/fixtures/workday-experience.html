@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<div data-automation-id="applyFlowMyExpPage">
+  <div role="group" aria-labelledby="work"><h4 id="work">Work Experience</h4><h5>Work Experience 1</h5>
+    <div data-automation-id="formField-location"><label for="where">Location</label><input type="text" id="where"></div>
+    <div data-automation-id="formField-startDate">
+      <fieldset><legend><label>From<abbr>*</abbr></label></legend>
+        <div data-automation-id="dateInputWrapper" role="group">
+          <input role="spinbutton" aria-label="Month" aria-required="true" data-automation-id="dateSectionMonth-input">
+          <input role="spinbutton" aria-label="Year" aria-required="true" data-automation-id="dateSectionYear-input">
+        </div>
+      </fieldset>
+    </div>
+  </div>
+  <div data-automation-id="formField-fieldOfStudy">
+    <label for="major">Field of Study</label><input id="major" data-uxi-widget-type="selectinput">
+  </div>
+  <div role="group" aria-labelledby="cv"><h4 id="cv">Resume/CV</h4>
+    <div data-automation-id="formField-">
+      <div data-automation-id="attachments-FileUpload">
+        <button type="button" data-automation-id="select-files">Select files</button>
+        <input type="file" data-automation-id="file-upload-input-ref" style="display:none">
+      </div>
+      <div id="items"></div>
+    </div>
+  </div>
+</div>
+<script>
+  document.querySelector("input[type=file]").onchange = (e) => {
+    const item = document.createElement("div");
+    item.setAttribute("data-automation-id", "file-upload-item");
+    item.textContent = e.target.files[0].name;
+    document.getElementById("items").append(item);
+    e.target.value = "";
+  };
+</script>

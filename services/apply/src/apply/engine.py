@@ -294,6 +294,27 @@ async def _combobox(page: Page, control: Control, value: str) -> bool:
     return False
 
 
+# The list a button has opened, once it has something in it.
+FILLED_LIST = """e => document.getElementById(e.getAttribute("aria-controls"))
+  ?.querySelector("[role=option]") """
+
+
+async def _listbox(page: Page, control: Control, value: str) -> bool:
+    """A list opened by a button that does not submit."""
+    button = page.locator(control.selector)
+    await _press(button)
+    with contextlib.suppress(Error):
+        await page.wait_for_function(FILLED_LIST, arg=await button.element_handle(), timeout=WAIT)
+    options = await _options(page, button)
+    picked = choose(value, [text for text, _ in options])
+    for text, option in options:
+        if text == picked:
+            await _press(option)
+            return True
+    await button.press("Escape")
+    return False
+
+
 async def _choose(page: Page, option: Locator) -> bool | None:
     """Checks a radio or checkbox with one click, which only ever lands on it. None when the
     page has not shown it as checked."""
@@ -316,6 +337,8 @@ async def _apply(page: Page, control: Control, value: str) -> bool | None:
         return True
     if control.kind == "combobox":
         return await _combobox(page, control, value)
+    if control.kind == "listbox":
+        return await _listbox(page, control, value)
     picked = choose(value, [o["text"] for o in control.options])
     if picked is None:
         return False

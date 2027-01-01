@@ -35,7 +35,6 @@ func verifyApplyWire() throws {
     ("https://apply.workable.com/acme/j/ABC123", ""),
   ]
   let no = [
-    ("https://acme.wd1.myworkdayjobs.com/careers/job/x", ""),
     ("http://jobs.lever.co/acme/abc", ""),
     ("https://acme.example/careers?gh_jid=9", ""),
     ("https://jobs.lever.co/acme", ""),
@@ -67,10 +66,13 @@ func verifyApplyWire() throws {
     precondition(!AutofillSupport.supports(link: link, source: ""), "\(link)")
   }
 
-  // Sites you sign in to: none is on until its form has been seen, so no button shows
-  precondition(AutofillSupport.signInHosts.isEmpty && !run.canFill)
+  // Sites you sign in to: only those whose form has been seen show a button
+  precondition(!run.canFill)
+  precondition(
+    AutofillSupport.supports(
+      link: "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/x", source: ""))
   for link in [
-    "https://acme.wd1.myworkdayjobs.com/careers/job/x",
+    "https://myworkdayjobs.com.evil.example/careers/job/x",
     "https://career4.successfactors.com/careers?job=1",
     "https://acme.fa.oraclecloud.com/hcmUI/CandidateExperience/en/job/1",
     "https://careers.example.test/jobs/1",

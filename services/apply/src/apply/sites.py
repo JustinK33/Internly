@@ -114,8 +114,31 @@ WORKABLE = Site(
     dry_attach=False,
 )
 ALL = (GREENHOUSE, LEVER, ASHBY, JAZZHR, JOBVITE, PAYCOR, EIGHTFOLD, WORKABLE)
-# None yet: a site is added once its blank form has been seen, see docs/autofill.md.
-SIGN_IN: tuple[Site, ...] = ()
+_WORKDAY_APPLY = r"(.+/)?job/.+/apply(/[A-Za-z]+)?"  # every step has the same address
+WORKDAY = Site(
+    "workday",
+    "",  # nothing is ever submitted
+    None,
+    auto=False,
+    uploaded=IN_TEXT,
+    hosts=r"[a-z0-9-]+(\.[a-z0-9-]+)?\.myworkdayjobs\.com",
+    steps=tuple(
+        Step(
+            _WORKDAY_APPLY,
+            f"[data-automation-id=applyFlow{page}Page]",
+            has_file="[data-automation-id=file-upload-item]" if page == "MyExp" else "",
+        )
+        for page in (
+            "MyInfo",
+            "MyExp",
+            "PrimaryQuestions",
+            "SecondaryQuestions",
+            "VoluntaryDisclosures",
+        )
+    ),
+)
+# A site is added once its blank form has been seen, see docs/autofill.md.
+SIGN_IN: tuple[Site, ...] = (WORKDAY,)
 REVIEW_ONLY = {site.name for site in (*ALL, *SIGN_IN) if not site.auto}
 TITLES = {"jazzhr": "JazzHR"}  # names that are more than the capitalized word
 

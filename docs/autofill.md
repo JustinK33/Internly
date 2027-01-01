@@ -69,8 +69,12 @@ The tab is never closed because you took long.
 
 ### Sites you sign in to
 
-No real platform is on yet, so the button does not show for Workday, SuccessFactors, ADP, Avature, Oracle and the others.
-Nobody has seen their forms.
+Workday is on.
+SuccessFactors, ADP, Avature, Oracle and the others are not, because nobody has seen their forms.
+
+On Workday, the date boxes and the search boxes, such as Field of Study and Skills, are left to you.
+The Work Experience blocks are not filled from your history.
+The Self Identify page was not seen, so it is left to you.
 
 On a platform that is on, Auto fill opens the posting and types nothing.
 You sign in, open the application form and press Fill this page on each step.
@@ -87,7 +91,7 @@ You press every Next and Submit yourself, then press Mark applied.
 
 ### Turning a platform on
 
-Each platform is one small change, made after its blank form has been seen.
+Each further platform is one small change, made after its blank form has been seen.
 
 1. Open the blank application form, and before typing anything save each step with Chrome's File, Save Page As, "Webpage, Complete".
    Note the address of each step and of the posting.
@@ -97,8 +101,8 @@ Each platform is one small change, made after its blank form has been seen.
 4. Add the site to `SIGN_IN` in `services/apply/src/apply/sites.py`:
 
    ```python
-   WORKDAY = Site(
-       "workday",
+   EXAMPLE = Site(
+       "example",
        "",  # nothing is ever submitted
        None,
        auto=False,
@@ -106,10 +110,10 @@ Each platform is one small change, made after its blank form has been seen.
        form_hosts=r"...",  # only if a form lives on another host
        steps=(Step(r"...", "[data-step=info]", has_file="[data-attached]"),),
    )
-   SIGN_IN = (WORKDAY,)
+   SIGN_IN = (WORKDAY, EXAMPLE)
    ```
 
-   This is a shape to copy, not Workday's real addresses or selectors.
+   This is a shape to copy, and `WORKDAY` there is a real one.
    A form's host must be the posting's own or match `form_hosts`, so name exact hosts and never match other employers' tenants.
    Where many employers share a host, the path or the marker must name the employer, or another employer's form would pass.
    The path is a full match without its outer slashes.
@@ -119,7 +123,7 @@ Each platform is one small change, made after its blank form has been seen.
    A sign in page told apart only by its query string is not recognized by its address, so check that the marker is not on it.
    Add a name to `TITLES` if it is more than the capitalized word.
 5. Add the same `hosts` pattern to `AutofillSupport.signInHosts` in `Sources/Internly/Apply.swift`.
-6. Update the two tests that say none is on: `test_only_the_made_up_site_is_a_sign_in_site` and the `signInHosts.isEmpty` check in `Tests/InternlyTests/ApplyChecks.swift`.
+6. Update the two tests that list what is on: `test_only_workday_is_a_real_sign_in_site` and the sign in checks in `Tests/InternlyTests/ApplyChecks.swift`.
    `test_a_review_only_site_is_never_submitted_for_you` lists the review only sites.
 7. Check on the fixture what would be filled.
    Controls drawn as buttons are not seen, and frames are not filled.

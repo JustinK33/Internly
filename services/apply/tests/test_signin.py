@@ -1,5 +1,5 @@
-""" "Fill this page" for sites you sign in to. No real platform is on, so these use a made up one
-on a reserved .test address that no real posting can have."""
+""" "Fill this page" for sites you sign in to. These use a made up platform on a reserved
+.test address that no real posting can have."""
 
 import asyncio
 import json
@@ -102,11 +102,10 @@ async def opened(browser: Chrome, fake: FakeSites, url: str = INFO, info: str = 
     return target
 
 
-def test_only_the_made_up_site_is_a_sign_in_site(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_only_workday_is_a_real_sign_in_site(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.undo()
-    assert sites.SIGN_IN == ()  # no real platform is on until its form has been seen
+    assert [s.name for s in sites.SIGN_IN] == ["workday"]  # the one whose form has been seen
     for link in (
-        "https://acme.wd1.myworkdayjobs.com/careers/job/x",
         "https://career4.successfactors.com/careers?job=1",
         "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=a",
         "https://acme.fa.oraclecloud.com/hcmUI/CandidateExperience/en/job/1",

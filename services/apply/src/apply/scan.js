@@ -168,8 +168,33 @@
     });
   };
 
-  for (const e of form.querySelectorAll("input, textarea, select, [class*=yesno]")) {
+  // Workday draws a list as a button, a date as boxes and a search as a box that needs a pick.
+  const LIST = "[data-automation-id^=formField] button[aria-haspopup=listbox]";
+  const DATE = "[data-automation-id=dateInputWrapper]";
+  const controls = `input, textarea, select, [class*=yesno], ${LIST}, ${DATE}`;
+  for (const e of form.querySelectorAll(controls)) {
     if (seen.has(e)) continue;
+    if (e.matches(LIST)) {
+      // The text box beside it only holds what was picked.
+      if (e.nextElementSibling?.matches("input")) seen.add(e.nextElementSibling);
+      add(e, "listbox", { value: answer(e.textContent) });
+      continue;
+    }
+    if (e.matches(DATE)) {
+      const boxes = [...e.querySelectorAll("input")];
+      boxes.forEach((x) => seen.add(x));
+      const legend = e.closest("fieldset")?.querySelector("legend");
+      const named = legend?.querySelector("label, [data-automation-id=richText]") || legend;
+      if (boxes.length)
+        add(boxes[0], "yours", { label: textOf(named), value: boxes.map((x) => x.value).join("") });
+      continue;
+    }
+    if (e.matches("[data-uxi-widget-type=selectinput]")) {
+      const picked = e.closest("[data-automation-id=multiSelectContainer]");
+      const pills = [...(picked?.querySelectorAll("[data-automation-id=selectedItem]") || [])];
+      add(e, "yours", { value: pills.map((x) => tidy(x.textContent)).join("; ") });
+      continue;
+    }
     if (e.matches("div[class*=yesno]")) {
       const buttons = [...e.querySelectorAll("button[type=button]")];
       if (buttons.length < 2) continue;
@@ -195,8 +220,12 @@
     if (type === "file") {
       // Ashby's "fill from resume" box is not the resume question.
       if (e.closest("[class*=autofill]")) continue;
-      const hint = `${e.id} ${e.name} ${title(e)}`;
-      add(e, "file", { label: title(e) || e.name || e.id, hint, value: e.files.length ? "set" : "" });
+      // Workday names its uploader only by the heading of the group around it.
+      const group = e.matches("[data-automation-id=file-upload-input-ref]")
+        && e.closest("[role=group][aria-labelledby]");
+      const named = title(e) || (group ? textOf(labelledBy(group)) : "");
+      const hint = `${e.id} ${e.name} ${named}`;
+      add(e, "file", { label: named || e.name || e.id, hint, value: e.files.length ? "set" : "" });
       continue;
     }
     if (type === "radio" || type === "checkbox") {
