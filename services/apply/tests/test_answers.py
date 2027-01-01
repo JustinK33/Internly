@@ -279,6 +279,54 @@ def test_choose(wanted: str, options: list[str], expected: str | int | None) -> 
     assert choose(wanted, options) == expected
 
 
+BRACKETS = [f"${low},000\u2013${low + 10},000" for low in range(30, 110, 10)]
+
+
+@pytest.mark.parametrize(
+    "amount,options,expected",
+    [
+        ("93600", BRACKETS, "$90,000\u2013$100,000"),
+        ("90000", BRACKETS, "$90,000\u2013$100,000"),
+        ("110000", BRACKETS, "$100,000\u2013$110,000"),
+        ("25000", BRACKETS, None),
+        ("25000", ["Under $30,000", "$30,000 - $40,000"], "Under $30,000"),
+        ("150000", ["$90k-$100k", "$100k+"], "$100k+"),
+        ("45", ["$30-$40/hr", "$40-$50/hr"], "$40-$50/hr"),
+        ("4", ["0-2", "3-5"], None),
+    ],
+)
+def test_an_amount_picks_the_range_it_is_in(
+    amount: str, options: list[str], expected: str | None
+) -> None:
+    assert choose(amount, options) == expected
+
+
+def test_a_whole_address_and_commuting_come_from_the_profile() -> None:
+    mine = FIELDS | {"address": "1 Main Street", "postalCode": "62701", "commute": "Yes"}
+    asked = request(fields=mine)
+    home = resolve(Question("What is your current home address?*", "text"), asked)
+    assert home.value == "1 Main Street, Springfield, IL 62701"
+    near = "Are you within a commutable distance from the office location?"
+    assert resolve(Question(near, "combobox"), asked).value == "Yes"
+    assert resolve(Question(near, "combobox"), request()).value is None
+    assert resolve(Question("What is your current home address?", "text"), request()).value is None
+
+
+OFFICE = (
+    "This role requires working from our New York City office 4\u20135 days per week. "
+    "Are you comfortable with this in-office schedule?*"
+)
+
+
+def test_working_in_the_office_is_its_own_setting() -> None:
+    mine = request(fields=FIELDS | {"inOffice": "Yes"})
+    assert resolve(Question(OFFICE, "yesno"), mine).value == "Yes"
+    assert resolve(Question(OFFICE, "yesno"), request()).value is None
+    assert resolve(Question(OFFICE, "textarea"), mine).value is None
+    both = "Are you willing to relocate and work on site?"
+    assert resolve(Question(both, "yesno"), mine).value is None
+
+
 @pytest.mark.parametrize("label", ["Preferred Name", "Preferred Name / Nickname"])
 def test_preferred_is_not_referred(label: str) -> None:
     assert value(label, fields=FIELDS | {"preferredName": "Sammy"}) == "Sammy"

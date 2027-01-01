@@ -73,6 +73,7 @@ struct ProfileField: Identifiable {
   ]
   static let demographics = [
     ProfileField("ethnicity", "Ethnicity"),
+    ProfileField("hispanic", "Hispanic or Latino", declinable),
     ProfileField("gender", "Gender", ["Male", "Female", "Non-binary", "Decline to answer"]),
     ProfileField("lgbtq", "Identify as LGBTQ+", declinable),
     ProfileField("disability", "Have a disability", declinable),
@@ -91,6 +92,8 @@ struct ProfileField: Identifiable {
   static let availability = [
     ProfileField("startDate", "Earliest start date"), ProfileField("endDate", "Latest end date"),
     ProfileField("relocate", "Willing to relocate", yesNo),
+    ProfileField("commute", "Within commuting distance of the office", yesNo),
+    ProfileField("inOffice", "Comfortable working in the office", yesNo),
   ]
 }
 // The pages of the profile, in sidebar order.

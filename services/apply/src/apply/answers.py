@@ -98,6 +98,15 @@ SCHOOL = (
 GRADUATION = r"graduation (date|month|year)|(expected|anticipated) graduation|when .*graduat"
 LOCATION = r"^(what is your )?(current )?location|where are you (currently )?(located|based)"
 WORK_HISTORY = r"\b(work|employment|professional) (experience|history)\b"
+# Asked at length, with the office and the days spelled out.
+AGREES = r"\b(comfortable|able|willing|open|available|can you)\b"
+IN_OFFICE = (
+    r"\b(in (the )?office|on ?site|hybrid|in person|(from|in|at) (our|the) (\w+ ){0,4}office)\b"
+)
+HOME_ADDRESS = (
+    r"^(?!.*\bline\b)(what is )?(your )?"
+    r"((full|complete|current|home|mailing|residential|permanent) )+(street )?address\b"
+)
 PAY = r"salary|compensation|pay (expectation|requirement|rate)|hourly rate|desired pay"
 DEMOGRAPHIC = (
     r"\b(gender|sex|race|racial|ethnic\w*|hispanic|latin[oax]|veteran|disabilit\w+|disabled|"
@@ -114,6 +123,8 @@ def _demographic(label: str, request: ApplyRequest) -> Resolution:
     key = None
     if _has(label, r"\bgender\b|\bsex\b") and not _has(label, r"transgender|orientation"):
         key = "gender"
+    elif _has(label, r"hispanic|latin[oax]") and not _has(label, r"\brace\b|racial"):
+        key = "hispanic"  # asked apart from race, and never worked out from it
     elif _has(label, r"\brace\b|racial|ethnic"):
         key = "ethnicity"
     elif _has(label, r"\bveteran\b"):
@@ -204,6 +215,10 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
     job = next(iter(request.profile.experience), {})
     location = f.get("location", "")
     parts = [p.strip() for p in location.split(",")]
+    home = ""
+    if f.get("address") and len(parts) > 1:
+        region = f"{parts[1]} {f.get('postalCode', '')}".strip()
+        home = f"{f['address']}, {parts[0]}, {region}"
     full = " ".join(x for x in (f.get("firstName"), f.get("lastName")) if x)
     other = _has(label, NOT_YOUR_CONTACT)
     started, ends = school.get("start", ""), school.get("end", "")
@@ -223,6 +238,7 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         (r"git ?hub", f.get("github", "")),
         (r"website|portfolio|personal (site|url)|other (website|link)", f.get("website", "")),
         (r"date of birth|birth ?day", f.get("birthday", "")),
+        (HOME_ADDRESS, home),
         (r"^(street )?address( line)?( 1)?$|^street", f.get("address", "")),
         (r"address( line)? 2", f.get("address2", "")),
         (r"address( line)? 3", f.get("address3", "")),
@@ -247,6 +263,7 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         ),
         (r"(latest )?end date|available until", f.get("endDate", "")),
         (r"relocat", f.get("relocate", "")),
+        (r"\bcommut(e|able|ing)\b", f.get("commute", "")),
     ]
     for pattern, value in rules:
         # Long questions are essays about a topic, not requests for that field.
@@ -303,6 +320,15 @@ def resolve(question: Question, request: ApplyRequest) -> Resolution:
     authorization = _authorization(label, request)
     if authorization is not None:
         return authorization if authorization.value else _saved(label, request) or authorization
+    if (
+        question.kind not in ("text", "textarea", "checkbox")
+        and _has(label, AGREES)
+        and _has(label, IN_OFFICE)
+        and not _has(label, r"relocat|commut")  # two questions in one
+    ):
+        value = request.profile.fields.get("inOffice", "")
+        if value:
+            return Resolution(value, "profile")
     if question.kind == "checkbox":
         return Resolution(never=True)  # a lone box is nearly always a promise
     if _has(label, r"how did you (hear|find|learn)|where did you (hear|find)|referral source"):
@@ -350,6 +376,27 @@ _NAMES = (
 US_STATES = dict(zip(_CODES.split(), _NAMES.split(","), strict=True))
 
 
+def _bracket(amount: float, options: tuple[str, ...] | list[str]) -> str | None:
+    """The range of money holding this amount. On a shared edge, the range that starts there."""
+    held: list[tuple[float, str]] = []
+    for option in options:
+        numbers = [
+            float(n.replace(",", "")) * (1000 if k else 1)
+            for n, k in re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*([kK]\b)?", option)
+        ]
+        if "$" not in option or not numbers:
+            continue
+        low, high = min(numbers), max(numbers)
+        if len(numbers) == 1:
+            if re.search(r"under|below|less than|up to", option, re.IGNORECASE):
+                low = 0.0
+            elif re.search(r"\+|over|above|more", option, re.IGNORECASE):
+                high = float("inf")
+        if low <= amount <= high:
+            held.append((low, option))
+    return max(held)[1] if held else None
+
+
 def choose(value: str, options: tuple[str, ...] | list[str]) -> str | None:
     """The option that means this value, or None. It never settles for a near miss."""
     wanted = normalize(value)
@@ -376,6 +423,8 @@ def choose(value: str, options: tuple[str, ...] | list[str]) -> str | None:
         same = [o for o, n in named if _degree(n) == level]
         if same:
             return only(same)
+    if re.fullmatch(r"\d+(\.\d+)?", value) and (found := _bracket(float(value), options)):
+        return found
     if state := US_STATES.get(value):
         same = [o for o, n in named if n == state]
         if same:

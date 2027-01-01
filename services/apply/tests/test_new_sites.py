@@ -12,6 +12,7 @@ from test_runner import Clock, FakeBrowser, start, tick, view
 
 from apply import browser as browsing
 from apply import engine, sites
+from apply.answers import Question, resolve
 from apply.browser import Chrome, Filled, Look
 from apply.models import ApplyRequest, FormField
 from apply.policy import blockers
@@ -418,6 +419,24 @@ def test_eightfold_behind_a_sign_in_is_handed_to_you(tmp_path: Path) -> None:
         assert fake.submissions == []
 
     run(tmp_path, check)
+
+
+@pytest.mark.parametrize(
+    "label,expected",
+    [
+        ("Are you Hispanic/Latino?", "No"),
+        ("Please identify your race", "Asian"),
+        ("Race/Ethnicity (including Hispanic or Latino)", "Asian"),
+    ],
+)
+def test_hispanic_is_its_own_setting(label: str, expected: str) -> None:
+    applying = request(fields={"ethnicity": "Asian", "hispanic": "No"})
+    assert resolve(Question(label, "combobox"), applying).value == expected
+
+
+def test_hispanic_is_never_inferred_from_race() -> None:
+    applying = request(fields={"ethnicity": "Asian"})
+    assert resolve(Question("Are you Hispanic/Latino?", "combobox"), applying).value is None
 
 
 @pytest.mark.parametrize(

@@ -40,6 +40,10 @@ Hidden bot traps are left empty.
 It creates no accounts and does not solve CAPTCHAs.
 
 Salary comes from the posting's range when it has one, and is never below your lowest rate.
+The middle of that range is used unless you choose the low or high end.
+Where the form offers ranges, the one holding that amount is picked.
+Hispanic or Latino, commuting distance and working in the office are answered only from your settings.
+The last two answers are the same for every office and schedule, so leave them blank if yours differ.
 
 When a site emails you a code to show you are a person, you get a notification and the tab stays open.
 Read the email and enter the code yourself.
