@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from factory import FIELDS, request
-from fake_sites import NEW, FakeSites
+from fake_sites import FIXTURES, NEW, FakeSites
 from test_forms import by_label, run
 from test_runner import Clock, FakeBrowser, start, tick, view
 
@@ -382,6 +382,35 @@ def test_a_failed_upload_does_not_cancel_the_run(tmp_path: Path) -> None:
         tmp_path, FakeBrowser([NAME, resume]), site="jazzhr", unknownRequired="cancel"
     )
     assert view(runner, run_id).status == "ready"
+
+
+def test_eightfold_behind_a_sign_in_is_handed_to_you(tmp_path: Path) -> None:
+    """Some employers, on their own address, want an account before showing the form."""
+    own = "https://careers.acme.example/careers/apply?pid=123"
+    wall = (
+        '<!doctype html><div role="dialog"><h1>Sign in</h1>'
+        '<label for="e">Email</label><input id="e" type="email"><button>Continue</button></div>'
+    )
+
+    async def check(browser: Chrome, fake: FakeSites) -> None:
+        fake.extra = {
+            NEW["eightfold"]: f"<!doctype html><script>location.replace('{own}')</script>",
+            own: wall,
+        }
+        filled = await browser.fill("r", application("eightfold"))
+        assert filled.sign_in and filled.fields == []
+        page = browser.tabs["r"].page
+        with pytest.raises(browsing.FillError, match="Sign in yourself"):
+            await browser.fill_page("r", application("eightfold"))
+        assert await page.locator("#e").input_value() == ""
+        fake.extra[own] = (FIXTURES / "eightfold.html").read_text()  # you sign in
+        await page.reload()
+        result = states(await browser.fill_page("r", application("eightfold")))
+        assert result["First Name"] == ("filled", "Sam")
+        assert result["Sex"] == ("filled", "Male")
+        assert fake.submissions == []
+
+    run(tmp_path, check)
 
 
 @pytest.mark.parametrize(

@@ -58,6 +58,9 @@ The tab is never closed because you took long.
 - If you close the tab before pressing Mark applied, the run waits for your word.
 - Jobvite asks more questions on a second page, which you answer yourself.
 - Paycor postings that ask screening questions first are not filled.
+- Some Eightfold employers, such as Qualcomm, want an account before showing the form.
+  Sign in yourself, then press Fill this page.
+  Internly types nothing in the sign in box.
 - Some Eightfold employers show a privacy notice when a resume is attached.
   Read it in Chrome and press I Agree yourself, or the resume is not sent.
   The site may then rewrite fields from your resume, so check them.

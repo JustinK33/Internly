@@ -36,6 +36,9 @@ class Site:
     hosts: str = ""  # of its postings
     form_hosts: str = ""  # where else its forms live
     steps: tuple[Step, ...] = ()
+    # Some employers want an account first. The path of the form you then fill page by page.
+    sign_in: str = ""
+    code_boxes_are_decoys: bool = False  # questions marked as one time codes to stop browsers
 
 
 THANKS = (
@@ -95,6 +98,8 @@ EIGHTFOLD = Site(
     root='form:has([data-test-id="submitApplicationButton"])',
     uploaded=IN_TEXT,
     files_last=True,
+    sign_in="careers/apply",
+    code_boxes_are_decoys=True,
 )
 WORKABLE = Site(
     "workable",

@@ -27,10 +27,11 @@ ACCOUNT_PATH = (
     r"(^|[/#_-])(log[-_]?(in|on)|sign[-_]?(in|up|on)|register|registration|create[-_]?account|auth)"
     r"($|[/#?._-])"
 )
-SECRET = (
-    "input[type=password], input[autocomplete*=password i], input[autocomplete=one-time-code], "
+PASSWORD = (
+    "input[type=password], input[autocomplete*=password i], "
     "input[name*=password i], input[id*=password i]"
 )
+SECRET = f"{PASSWORD}, input[autocomplete=one-time-code]"
 # A code emailed to you to prove you are a person. It is yours to read and type.
 EMAILED_CODE = re.compile(
     r"(verification|security|confirmation) code (was|has been) sent|enter the \d+.character code",
@@ -55,6 +56,7 @@ class Filled:
     fields: list[FormField]
     captcha: bool
     step: str = ""  # which page of a form you step through yourself
+    sign_in: bool = False  # the site asks you to sign in before it shows the form
 
 
 @dataclass
@@ -105,7 +107,7 @@ async def _step(page: Page, site: sites.Site, host: str) -> sites.Step:
         raise FillError("This page is not on the employer's application site.")
     if (
         re.search(ACCOUNT_PATH, f"{parts.path}#{parts.fragment}", re.IGNORECASE)
-        or await page.locator(SECRET).count()
+        or await page.locator(PASSWORD if site.code_boxes_are_decoys else SECRET).count()
         or await page.get_by_label(SECRET_LABEL).count()
         or await page.evaluate(ONLY_WHO)
     ):
@@ -116,6 +118,13 @@ async def _step(page: Page, site: sites.Site, host: str) -> sites.Step:
             if await marker.count() == 1 and await marker.is_visible():
                 return step
     raise FillError("Internly does not know this page. Fill it in yourself.")
+
+
+async def _walled(page: Page) -> bool:
+    """Whether a sign in box stands where the form should be."""
+    if await page.locator("input[type=password]").filter(visible=True).count():
+        return True
+    return bool(await page.evaluate(ONLY_WHO))
 
 
 async def _asks_for_code(page: Page) -> bool:
@@ -207,8 +216,17 @@ class Chrome:
             if site.steps:
                 return Filled([], False)  # you sign in, then press Fill this page
             ready = f"{site.ready}, {site.refuse}" if site.refuse else site.ready
-            await page.wait_for_selector(ready, state="attached")
+            wall = ", input[type=email], input[type=password]" if site.sign_in else ""
+            await page.wait_for_selector(ready + wall, state="attached")
             await page.wait_for_timeout(self.settle * 1000)
+            if site.sign_in and await _walled(page):
+                # From here it is a form you step through: you sign in, then ask for it.
+                tab.site = replace(site, steps=(sites.Step(site.sign_in, site.root),))
+                tab.host = urlsplit(page.url).hostname or ""  # an employer's own address
+                tab.follow(page)
+                return Filled([], False, sign_in=True)
+            if wall:
+                await page.wait_for_selector(ready, state="attached")
             self._loading.discard(page)
             if site.refuse and await page.locator(site.refuse).filter(visible=True).count():
                 raise FillError(

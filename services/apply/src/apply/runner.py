@@ -112,7 +112,7 @@ class Runner:
             await self._finish_applied(app)
             return
         found = sites.match(request.job.url, request.job.source)
-        if found and found[0].steps:
+        if filled.sign_in or (found and found[0].steps):
             app.status, app.canFill = "needs_you", True
             app.message = "Sign in and open the application form, then press Fill this page."
             self.open[app.id] = _Open(app, settings, request.score, math.inf, request=request)
