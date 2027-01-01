@@ -260,3 +260,15 @@ def test_the_committed_contract_matches_the_models() -> None:
     for name, text in schema.schemas().items():
         assert (CONTRACT / name).read_text(encoding="utf-8") == text, "run python -m apply.schema"
     Application.model_validate(json.loads((CONTRACT / "application.sample.json").read_text()))
+
+
+def test_an_emailed_code_asks_for_you_and_keeps_the_tab(tmp_path: Path) -> None:
+    browser = FakeBrowser()
+    runner, browser, clock, run_id = start(tmp_path, browser, waitMinutes=1)
+    browser.state = Look("open", [], code=True)
+    tick(runner)
+    clock.now = 100_000
+    tick(runner)
+    run = view(runner, run_id)
+    assert run.status == "needs_you" and "emailed you a code" in run.message
+    assert browser.closed == []

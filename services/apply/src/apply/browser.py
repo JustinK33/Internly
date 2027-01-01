@@ -31,6 +31,11 @@ SECRET = (
     "input[type=password], input[autocomplete*=password i], input[autocomplete=one-time-code], "
     "input[name*=password i], input[id*=password i]"
 )
+# A code emailed to you to prove you are a person. It is yours to read and type.
+EMAILED_CODE = re.compile(
+    r"(verification|security|confirmation) code (was|has been) sent|enter the \d+.character code",
+    re.I,
+)
 SECRET_LABEL = re.compile(r"pass ?word|passcode|one.time (code|pass)|verification code", re.I)
 ONLY_WHO = """() => {
   const boxes = [...document.querySelectorAll("input, select, textarea")].filter(
@@ -57,6 +62,7 @@ class Look:
     state: Literal["open", "confirmed", "closed"]
     learned: list[Answer]
     captcha: bool = False
+    code: bool = False  # it waits for a code that was emailed to you
 
 
 class Browser(Protocol):
@@ -110,6 +116,14 @@ async def _step(page: Page, site: sites.Site, host: str) -> sites.Step:
             if await marker.count() == 1 and await marker.is_visible():
                 return step
     raise FillError("Internly does not know this page. Fill it in yourself.")
+
+
+async def _asks_for_code(page: Page) -> bool:
+    try:
+        text = await page.locator("body").inner_text(timeout=2000)
+    except Error:  # the page is between two addresses
+        return False
+    return bool(EMAILED_CODE.search(text))
 
 
 async def _captcha(page: Page, site: sites.Site) -> bool:
@@ -255,9 +269,10 @@ class Chrome:
         tab = self.tabs.get(run_id)
         if tab is None or not tab.pages:
             return Look("closed", [])
-        if tab.site.steps:
-            return Look("open", [])  # nothing is learned there, nor taken for a confirmation
         page = tab.page
+        if tab.site.steps:
+            # Nothing is learned there, nor taken for a confirmation.
+            return Look("open", [], code=await _asks_for_code(tab.pages[-1]))
         try:
             form = await page.locator("input[type=email], input[type=file]").count() > 0
             text = await page.locator("body").inner_text(timeout=2000)
@@ -272,9 +287,10 @@ class Chrome:
                 and learnable(c.question)
             ]
             captcha = await _captcha(page, tab.site)
+            code = bool(EMAILED_CODE.search(text))
         except Error:  # the page is between two addresses
             return Look("open", [])
-        return Look("open", learned, captcha)
+        return Look("open", learned, captcha, code)
 
     async def submit(self, run_id: str) -> None:
         if self.dry_run:

@@ -382,3 +382,22 @@ def test_a_failed_upload_does_not_cancel_the_run(tmp_path: Path) -> None:
         tmp_path, FakeBrowser([NAME, resume]), site="jazzhr", unknownRequired="cancel"
     )
     assert view(runner, run_id).status == "ready"
+
+
+@pytest.mark.parametrize(
+    "text,asked",
+    [
+        ("A verification code was sent to you. Enter the 8-character code.", True),
+        ("We use a security code library.", False),
+    ],
+)
+def test_a_screen_asking_for_an_emailed_code_is_seen(
+    tmp_path: Path, text: str, asked: bool
+) -> None:
+    async def check(browser: Chrome, fake: FakeSites) -> None:
+        await browser.fill("r", application("jazzhr"))
+        page = browser.tabs["r"].page
+        await page.evaluate("t => document.body.insertAdjacentText('beforeend', t)", text)
+        assert (await browser.look("r")).code is asked
+
+    run(tmp_path, check)

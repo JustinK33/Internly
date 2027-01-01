@@ -41,6 +41,9 @@ It creates no accounts and does not solve CAPTCHAs.
 
 Salary comes from the posting's range when it has one, and is never below your lowest rate.
 
+When a site emails you a code to show you are a person, you get a notification and the tab stays open.
+Read the email and enter the code yourself.
+
 ### Sites filled for your review only
 
 JazzHR, Jobvite, Paycor, Eightfold and Workable are never submitted for you, whatever your settings.

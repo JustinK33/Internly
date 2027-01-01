@@ -232,6 +232,11 @@ class Runner:
         app.learned = look.learned or app.learned
         if look.state == "closed":
             pass  # a review only run, waiting for your word
+        elif look.code:
+            # The tab stays until you have read the email and typed the code.
+            entry.submit_at, entry.deadline = None, math.inf
+            app.status = "needs_you"
+            app.message = "The site emailed you a code. Enter it in Chrome to finish."
         elif entry.submit_at is not None and now >= entry.submit_at:
             entry.submit_at = None
             # Things may have changed during the countdown.

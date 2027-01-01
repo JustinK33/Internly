@@ -20,6 +20,7 @@ struct ApplyRun: Decodable, Equatable {
   var auto = false
   var learned = [Learned]()
   var canFill = false  // you sign in and open the form, then ask for each page to be filled
+  var asksForCode: Bool { message.contains("emailed you a code") }
 
   static let finished = ["submitted", "failed", "cancelled"]
   var isFinished: Bool { Self.finished.contains(status) }

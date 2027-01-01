@@ -79,9 +79,11 @@ extension Store {
       do {
         let next = try await client.application(run.id)
         // A form you step through says so once, when it opens. After that you are in Chrome.
-        if next.status != run.status && (next.status == "ready" || next.status == "needs_you")
+        // An emailed code can turn up on a run already waiting for you, so it has its own test.
+        let changed =
+          next.status != run.status && (next.status == "ready" || next.status == "needs_you")
           && !run.canFill
-        {
+        if changed || (next.asksForCode && !run.asksForCode) {
           await tell(job, next)
         }
         run = next
@@ -102,7 +104,10 @@ extension Store {
   private func tell(_ job: Job, _ run: ApplyRun) async {
     guard profile.autofill.notify else { return }
     let content = UNMutableNotificationContent()
-    content.title = run.canFill ? "Sign in to continue" : "Ready for your review"
+    content.title =
+      run.asksForCode
+      ? "Check your email for a code"
+      : run.canFill ? "Sign in to continue" : "Ready for your review"
     content.body = job.company + " · " + job.title
     content.sound = .default
     let center = UNUserNotificationCenter.current()
