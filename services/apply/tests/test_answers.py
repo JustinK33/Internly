@@ -365,3 +365,74 @@ def test_legal_name_of_others_or_as_signature_stays_blank(label: str, section: s
 def test_preferred_is_not_referred(label: str) -> None:
     assert value(label, fields=FIELDS | {"preferredName": "Sammy"}) == "Sammy"
     assert value("Preferred office", "select") is None
+
+
+CONTRACTOR = "Are you currently working as a contract or contingent worker at Acme Tech?*"
+OTHER = (
+    "I authorize the Acme Tech Talent Acquisition team to consider me for other job opportunities "
+    "within Acme Tech in addition to the specific job I am applying for.*"
+)
+EXPORT = (
+    "Is your most recent country of (1) citizenship or (2) permanent residency one of the "
+    "following countries: North Korea; Syria; Iran; or Cuba?*"
+)
+GOV = "Do you currently, or have you in the last 10 years, worked for the US government?"
+
+
+def answer(label: str, fields: dict[str, str], kind: str = "radio", **kwargs: object) -> object:
+    question = Question(label, kind, **kwargs)  # type: ignore[arg-type]
+    return resolve(question, request(fields=fields, previousEmployee="no")).value
+
+
+def test_a_contingent_worker_follows_the_previous_employee_setting() -> None:
+    assert answer(CONTRACTOR, {}) == "No"
+
+
+@pytest.mark.parametrize(
+    "label,key",
+    [
+        (OTHER, "otherRoles"),
+        (EXPORT, "embargoedCountry"),
+        (GOV, "governmentWork"),
+        ("Prior US Government Employment?*", "governmentWork"),
+        ("Have you previously been employed by the federal government?", "governmentWork"),
+    ],
+)
+def test_declarations_come_only_from_your_profile(label: str, key: str) -> None:
+    assert answer(label, {}) is None
+    assert answer(label, {key: "Yes"}) == "Yes"
+    assert answer(label, {key: "No"}) == "No"
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        OTHER + " and I agree to the privacy policy",
+        EXPORT.replace("Cuba", "Cuba; Russia"),
+        "Has a family member worked for the US government?",
+    ],
+)
+def test_a_wider_declaration_is_left_to_you(label: str) -> None:
+    fields = {"otherRoles": "Yes", "embargoedCountry": "No", "governmentWork": "No"}
+    assert resolve(Question(label, "radio"), request(fields=fields)).value is None
+
+
+def test_a_lone_box_for_other_jobs_is_never_ticked() -> None:
+    assert answer(OTHER, {"otherRoles": "Yes"}, "checkbox") is None
+
+
+WORK = "Are you currently authorized to work for any employer in the United States?*"
+STATUSES = (
+    "Yes - I have US work authorization as a Citizen or US Permanent Resident / Green Card Holder",
+    "Yes - I have US work authorization via a non-immigrant visa (e.g. F-1, H-1B, L-1, TN)",
+    "No - I am not currently authorized to work in the US",
+)
+
+
+@pytest.mark.parametrize(
+    "status,expected",
+    [("Citizen or permanent resident", STATUSES[0]), ("Visa", STATUSES[1]), ("", None)],
+)
+def test_which_yes_follows_your_work_status(status: str, expected: str | None) -> None:
+    fields = {"authorizedUS": "Yes", "usStatus": status}
+    assert answer(WORK, fields, options=STATUSES) == expected

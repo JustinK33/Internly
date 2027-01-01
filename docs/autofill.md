@@ -33,8 +33,11 @@ By default it then stops, and you check the form and press Submit.
 
 It answers from your profile first, then from answers you saved, and otherwise leaves the question to you.
 Work authorization and demographics are only answered from what you set.
+Export control countries, US government work and being considered for other jobs are also answered only from what you set.
+When a form offers more than one "Yes" to work authorization, your US work status picks between them.
 A box for your legal name gets your middle name too, and a plain full name box gets first and last.
-Consent, certification and signature boxes are never ticked, and nothing is typed into a signature block.
+"Previously worked there" set to No also answers whether you work there now as a contractor.
+Apart from being considered for other jobs, consent, certification and signature boxes are never ticked, and nothing is typed into a signature block.
 Accommodation questions, "If yes" follow ups and questions about a reference's or emergency contact's details are left to you.
 Passwords, social security numbers, dates of birth and security answers are never saved from a form.
 Hidden bot traps are left empty.

@@ -70,6 +70,9 @@ struct ProfileField: Identifiable {
     ProfileField("authorizedCanada", "Authorized to work in Canada", yesNo),
     ProfileField("authorizedUK", "Authorized to work in the United Kingdom", yesNo),
     ProfileField("sponsorship", "Need visa sponsorship, now or later", yesNo),
+    ProfileField("usStatus", "US work status", ["Citizen or permanent resident", "Visa"]),
+    ProfileField("embargoedCountry", "Citizen or resident of Cuba, Iran, North Korea or Syria", yesNo),
+    ProfileField("governmentWork", "Worked for the US government or military", yesNo),
   ]
   static let demographics = [
     ProfileField("ethnicity", "Ethnicity"),
@@ -94,6 +97,7 @@ struct ProfileField: Identifiable {
     ProfileField("relocate", "Willing to relocate", yesNo),
     ProfileField("commute", "Within commuting distance of the office", yesNo),
     ProfileField("inOffice", "Comfortable working in the office", yesNo),
+    ProfileField("otherRoles", "Consider me for other jobs at the company", yesNo),
   ]
 }
 // The pages of the profile, in sidebar order.

@@ -96,6 +96,29 @@ ACCOMMODATION = (
     rf"\b(accommodat\w*|adjustments?)\b.{{0,60}}\b{_SETTING}\b|"
     r"\bassistance (with|during|in|for|to complete) (the |your |this |an? )?(application|interview)"
 )
+# Whether you may be kept in mind for other jobs. Only this is yours to pre-answer, so a question
+# that also asks for anything in MORE_THAN_THAT stays a promise.
+OTHER_ROLES = (
+    r"\bconsider(ed|ing)?\b.{0,40}\b(other|future|additional) (\w+ ){0,2}"
+    r"(opportunit\w+|roles?|positions?|openings?|jobs?)\b"
+)
+MORE_THAN_THAT = (
+    r"privacy|terms|arbitration|background|marketing|\bsms\b|text message|certif|signature|"
+    r"acknowledg|third part|affiliat|partner|share"
+)
+GOVERNMENT = (
+    r"\b(prior|previous|former)\b.{0,20}\bgovernment (employ\w*|service|experience)\b|"
+    r"\b(work(ed|ing)?|employed|served)\b.{0,20}\b(for|in|by) (the |a )?"
+    r"(u ?s |united states )?(federal )?government\b"
+)
+# The export control countries the profile asks about. A list naming any other is left alone.
+EMBARGOED = r"\b(cuba|iran|north korea|syria)\b"
+OTHER_EMBARGOED = r"\b(russia|belarus|china|venezuela|crimea|donetsk|luhansk|sudan|iraq)\b"
+# Which kind of "yes, I may work here", when a form offers more than one.
+US_STATUS = {
+    "Citizen or permanent resident": r"citizen|permanent resident|green card",
+    "Visa": r"\bvisa\b",
+}
 FOLLOW_UP = r"^if (you (answered|selected|chose) )?(yes|so|no|other)\b"
 PLACEHOLDER = r"^(select|please (select|choose))\b|^choose( (one|an?)( \w+)?| option)?$|^no answer$"
 SCHOOL = (
@@ -314,11 +337,52 @@ def learnable(question: Question) -> bool:
     )
 
 
+def _declared(question: Question, label: str, request: ApplyRequest) -> Resolution | None:
+    """Yes or no facts about you, answered only from what you set. None is some other question."""
+    key = ""
+    if (
+        _has(label, OTHER_ROLES)
+        and not _has(label, MORE_THAN_THAT)
+        and not _under(question, SIGNING)
+        and question.kind in ("radio", "select", "combobox", "listbox", "yesno")
+    ):
+        key = "otherRoles"
+    elif _promise(question, label):
+        return None
+    elif _has(label, GOVERNMENT) and not _has(label, r"family|relative|spouse|contract"):
+        key = "governmentWork"
+    elif (
+        len(set(re.findall(EMBARGOED, label))) >= 3
+        and _has(label, r"citizen|residen|national")
+        and not _has(label, rf"\bnot\b|{OTHER_EMBARGOED}")
+    ):
+        key = "embargoedCountry"
+    else:
+        return None
+    value = request.profile.fields.get(key, "")
+    return Resolution(value, "profile") if value else _saved(label, request) or Resolution()
+
+
+def _which_yes(
+    question: Question, label: str, request: ApplyRequest, found: Resolution
+) -> Resolution:
+    """A form may split "yes" into citizens and visa holders."""
+    yeses = [o for o in question.options if normalize(o).startswith("yes")]
+    if found.value != "Yes" or len(yeses) < 2 or _has(label, r"canada|united kingdom|\buk\b"):
+        return found
+    pattern = US_STATUS.get(request.profile.fields.get("usStatus", ""))
+    fits = [o for o in yeses if pattern and _has(normalize(o), pattern)]
+    return Resolution(fits[0], "profile") if len(fits) == 1 else Resolution()
+
+
 def resolve(question: Question, request: ApplyRequest) -> Resolution:
     label = normalize(question.label)
     settings = request.settings
     if question.kind == "yours":  # a date in parts, or a search box: typing would not pick
         return Resolution(never=True)
+    declared = _declared(question, label, request)
+    if declared is not None:
+        return declared
     if _promise(question, label) or _has(label, ACCOMMODATION):
         return Resolution(never=True)
     if _has(label, FOLLOW_UP) or _someone_else(question, label):
@@ -332,6 +396,7 @@ def resolve(question: Question, request: ApplyRequest) -> Resolution:
         return _saved(label, request) or found
     authorization = _authorization(label, request)
     if authorization is not None:
+        authorization = _which_yes(question, label, request, authorization)
         return authorization if authorization.value else _saved(label, request) or authorization
     if (
         question.kind not in ("text", "textarea", "checkbox")
@@ -348,7 +413,12 @@ def resolve(question: Question, request: ApplyRequest) -> Resolution:
         if settings.heardFrom:
             return Resolution(settings.heardFrom, "setting")
         return _saved(label, request) or Resolution()
-    if _has(label, r"(previously|ever) (been )?(employed|worked|work)|\breferred|former employee"):
+    if _has(
+        label,
+        r"(previously|ever) (been )?(employed|worked|work)|\breferred|former employee|"
+        r"\b(currently|previously|ever)\b.{0,30}\bas an? (contract(or)?|contingent)"
+        r"( or contingent)?( worker)? (at|for|with)\b",
+    ):
         if settings.previousEmployee == "no" and question.kind != "text":
             return Resolution("No", "setting")
         return _saved(label, request) or Resolution()
