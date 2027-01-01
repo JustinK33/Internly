@@ -436,3 +436,49 @@ STATUSES = (
 def test_which_yes_follows_your_work_status(status: str, expected: str | None) -> None:
     fields = {"authorizedUS": "Yes", "usStatus": status}
     assert answer(WORK, fields, options=STATUSES) == expected
+
+
+GPAS = ("3.7 - 4.0", "3.3 - 3.69", "3.0 - 3.29", "2.7 - 2.99", "< 2.7")
+GRADUATIONS = (
+    "December 2028 or later",
+    "Spring 2028",
+    "December 2027",
+    "Spring 2027",
+    "December 2026",
+    "Spring 2026 or earlier",
+)
+
+
+def school_answer(label: str, options: tuple[str, ...], **school: str) -> str | None:
+    data = request()
+    data.profile.education[0].update(school)
+    return resolve(Question(label, "radio", options), data).value
+
+
+@pytest.mark.parametrize(
+    "gpa,expected",
+    [("3.85", GPAS[0]), ("3.3", GPAS[1]), ("3.12/4.0", GPAS[2]), ("2.4", GPAS[4])],
+)
+def test_a_gpa_picks_its_range(gpa: str, expected: str) -> None:
+    label = "Please specify the overall average grade (GPA) for your last/current degree:*"
+    assert school_answer(label, GPAS, gpa=gpa) == expected
+
+
+@pytest.mark.parametrize(
+    "end,expected",
+    [
+        ("May 2028", "Spring 2028"),
+        ("Dec 2027", "December 2027"),
+        ("May 2029", "December 2028 or later"),
+        ("May 2025", "Spring 2026 or earlier"),
+    ],
+)
+def test_a_graduation_date_picks_its_term(end: str, expected: str) -> None:
+    label = "What is Your Expected Graduation Date?*"
+    assert school_answer(label, GRADUATIONS, end=end) == expected
+
+
+def test_county_comes_from_your_address() -> None:
+    assert value("County*", fields=FIELDS | {"county": "Sangamon"}) == "Sangamon"
+    assert value("County*") is None
+    assert value("Country", fields={"county": "Sangamon"}) is None

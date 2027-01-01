@@ -126,6 +126,15 @@ SCHOOL = (
     r"(which|what) (school|university)"
 )
 GRADUATION = r"graduation (date|month|year)|(expected|anticipated) graduation|when .*graduat"
+GPA = r"\bgpa\b|grade point"
+# The months a season stands for, as forms offer graduation dates.
+SEASONS = {
+    "spring": (1, 6),
+    "summer": (6, 8),
+    "fall": (8, 12),
+    "autumn": (8, 12),
+    "winter": (12, 12),
+}
 LOCATION = r"^(what is your )?(current )?location|where are you (currently )?(located|based)"
 WORK_HISTORY = r"\b(work|employment|professional) (experience|history)\b"
 # Asked at length, with the office and the days spelled out.
@@ -220,6 +229,60 @@ def _year(date: str) -> str:
     return found[0] if found else ""
 
 
+def _gpa_option(gpa: str, options: tuple[str, ...]) -> str:
+    """The one range holding this GPA, or the GPA itself when no single range does."""
+    mine = re.search(r"\d(\.\d+)?", gpa)
+    if not mine:
+        return gpa
+    held = []
+    for option in options:
+        numbers = [float(n) for n in re.findall(r"\d\.\d+|\b[0-4]\b", option)]
+        value = float(mine[0])
+        if len(numbers) == 2:
+            fits = min(numbers) <= value <= max(numbers)
+        elif len(numbers) == 1 and re.search(r"<|under|below|less than", option, re.IGNORECASE):
+            fits = value < numbers[0]
+        elif len(numbers) == 1 and re.search(r"\+|>|above|over|higher|more", option, re.IGNORECASE):
+            fits = value >= numbers[0]
+        else:
+            fits = numbers == [value]
+        if fits:
+            held.append(option)
+    return held[0] if len(held) == 1 else gpa
+
+
+def _date_option(date: str, options: tuple[str, ...]) -> str:
+    """The one term or month holding this date, or the date itself when no single one does."""
+    month, year = _month(date), _year(date)
+    if not month or not year:
+        return date
+    mine = int(year) * 12 + MONTHS.index(month)
+    held = []
+    for option in options:
+        found = re.fullmatch(
+            r"(?:([a-z]+) )?((?:19|20)\d\d)(?: or (later|after|earlier|before))?", normalize(option)
+        )
+        if not found:
+            continue
+        term, its_year, open_end = found.groups()
+        if term is None:
+            first, last = 1, 12
+        elif term in SEASONS:
+            first, last = SEASONS[term]
+        elif named := _month(term):
+            first = last = MONTHS.index(named) + 1
+        else:
+            continue
+        low, high = int(its_year) * 12 + first - 1, int(its_year) * 12 + last - 1
+        if open_end in ("later", "after"):
+            high = mine
+        elif open_end:
+            low = mine
+        if low <= mine <= high:
+            held.append(option)
+    return held[0] if len(held) == 1 else date
+
+
 def _degree(text: str) -> str:
     """The level of a degree: "BS" and "Bachelor of Science" are both a bachelor."""
     for level, pattern in (
@@ -279,6 +342,7 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         (r"address( line)? 2", f.get("address2", "")),
         (r"address( line)? 3", f.get("address3", "")),
         (r"zip|postal code|^postal$", f.get("postalCode", "")),
+        (r"^(home )?county( of residence)?$", f.get("county", "")),
         (r"^city", parts[0] if len(parts) > 1 else ""),
         (r"^state( province)?$|^province", parts[1] if len(parts) > 2 else ""),
         (r"^country( of residence)?$", _country(location)),
@@ -286,11 +350,8 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         (SCHOOL, school.get("school", "")),
         (r"^degree", school.get("degree", "")),
         (r"^(major|discipline|field of study)|your major", school.get("major", "")),
-        (r"\bgpa\b|grade point", school.get("gpa", "")),
-        (
-            r"graduation (date|month|year)|(expected|anticipated) graduation|when .*graduat",
-            school.get("end", ""),
-        ),
+        (GPA, school.get("gpa", "")),
+        (GRADUATION, school.get("end", "")),
         (r"^current (company|employer)", job.get("company", "")),
         (r"^current (title|position|role)", job.get("title", "")),
         (
@@ -304,6 +365,10 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
     for pattern, value in rules:
         # Long questions are essays about a topic, not requests for that field.
         if _has(label, pattern) and len(label) < 90:
+            if pattern == GPA:
+                value = _gpa_option(value, question.options)
+            elif pattern == GRADUATION:
+                value = _date_option(value, question.options)
             return Resolution(value, "profile") if value else None
     return None
 

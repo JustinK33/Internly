@@ -62,7 +62,7 @@ struct ProfileField: Identifiable {
   static let address = [
     ProfileField("location", "Location"), ProfileField("address", "Address"),
     ProfileField("address2", "Address 2"), ProfileField("address3", "Address 3"),
-    ProfileField("postalCode", "Postal code"),
+    ProfileField("postalCode", "Postal code"), ProfileField("county", "County"),
   ]
   // Never guessed: a blank answer here is left blank on the form too.
   static let authorization = [
