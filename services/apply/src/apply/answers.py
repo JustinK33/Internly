@@ -64,10 +64,17 @@ SENSITIVE = (
     r"security (question|answer)|mother s maiden)\b"
 )
 CONTACT = r"^e ?mail|email address|phone|mobile number"
+# A name as it is on your ID, middle name and all. A plain "full name" is first and last.
+LEGAL_NAME = (
+    r"^(your )?(full legal|legal full|legal) name($| (as|first)\b)|"
+    r"^(your )?(full )?(legal )?name\b.*\bmiddle\b"
+)
+MIDDLE_NAME = r"^(legal )?middle (name|initial)"
 # What a block about somebody else asks for, besides how to reach them.
 NAME_OR_EMPLOYER = (
     r"^(legal )?(full |first |last )?name$|^full name|^your name|^(legal )?(first|last) name|"
-    r"^current (company|employer|title|position|role)"
+    r"^current (company|employer|title|position|role)|"
+    rf"{LEGAL_NAME}|{MIDDLE_NAME}"
 )
 # Whose email or phone it is, or which part of one. None of these is yours to give.
 NOT_YOUR_CONTACT = (
@@ -220,6 +227,9 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         region = f"{parts[1]} {f.get('postalCode', '')}".strip()
         home = f"{f['address']}, {parts[0]}, {region}"
     full = " ".join(x for x in (f.get("firstName"), f.get("lastName")) if x)
+    middle = f.get("middleName", "")
+    names = (f.get("firstName"), middle, f.get("lastName"))
+    legal = " ".join(x for x in names if x)
     other = _has(label, NOT_YOUR_CONTACT)
     started, ends = school.get("start", ""), school.get("end", "")
     rules: list[tuple[str, str]] = [
@@ -227,6 +237,9 @@ def _profile(question: Question, label: str, request: ApplyRequest) -> Resolutio
         (r"^start date year", _year(started)),
         (r"^end date month", _month(ends)),
         (r"^end date year", _year(ends)),
+        (LEGAL_NAME, legal),
+        (r"^(legal )?middle initial", middle[:1]),
+        (MIDDLE_NAME, middle),
         (r"^(legal )?first name|^given name", f.get("firstName", "")),
         (r"^(legal )?last name|^surname|^family name", f.get("lastName", "")),
         (r"preferred (first )?name|what .*(like|prefer) to be called", f.get("preferredName", "")),

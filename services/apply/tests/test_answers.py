@@ -327,6 +327,40 @@ def test_working_in_the_office_is_its_own_setting() -> None:
     assert resolve(Question(both, "yesno"), mine).value is None
 
 
+@pytest.mark.parametrize(
+    "label,expected",
+    [
+        ("Full Legal Name*", "Sam Quinn Example"),
+        ("Legal name", "Sam Quinn Example"),
+        ("Legal full name", "Sam Quinn Example"),
+        ("Your full legal name", "Sam Quinn Example"),
+        ("Full name (including middle name)", "Sam Quinn Example"),
+        ("Name (First, Middle, Last)", "Sam Quinn Example"),
+        ("Full name", "Sam Example"),
+        ("Name", "Sam Example"),
+        ("Middle name", "Quinn"),
+        ("Legal middle initial", "Q"),
+        ("Legal first name", "Sam"),
+        ("Legal last name", "Example"),
+    ],
+)
+def test_legal_name_takes_the_middle_name(label: str, expected: str | None) -> None:
+    assert value(label, fields=FIELDS | {"middleName": "Quinn"}) == expected
+
+
+def test_legal_name_without_a_middle_name() -> None:
+    assert value("Full Legal Name*") == "Sam Example"
+    assert value("Middle name") is None
+    assert value("Middle initial") is None
+
+
+@pytest.mark.parametrize("label", ["Full Legal Name", "Middle name"])
+@pytest.mark.parametrize("section", ["References", "Applicant Signature"])
+def test_legal_name_of_others_or_as_signature_stays_blank(label: str, section: str) -> None:
+    question = Question(label, "text", section=section)
+    assert resolve(question, request(fields=FIELDS | {"middleName": "Quinn"})).value is None
+
+
 @pytest.mark.parametrize("label", ["Preferred Name", "Preferred Name / Nickname"])
 def test_preferred_is_not_referred(label: str) -> None:
     assert value(label, fields=FIELDS | {"preferredName": "Sammy"}) == "Sammy"

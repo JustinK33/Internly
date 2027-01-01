@@ -54,10 +54,10 @@ struct ProfileField: Identifiable {
   private static let yesNo = ["Yes", "No"]
   private static let declinable = ["Yes", "No", "Decline to answer"]
   static let contact = [
-    ProfileField("firstName", "First name"), ProfileField("lastName", "Last name"),
-    ProfileField("preferredName", "Preferred name"), ProfileField("suffix", "Suffix"),
-    ProfileField("email", "Email"), ProfileField("phone", "Phone"),
-    ProfileField("birthday", "Birthday"),
+    ProfileField("firstName", "First name"), ProfileField("middleName", "Middle name"),
+    ProfileField("lastName", "Last name"), ProfileField("preferredName", "Preferred name"),
+    ProfileField("suffix", "Suffix"), ProfileField("email", "Email"),
+    ProfileField("phone", "Phone"), ProfileField("birthday", "Birthday"),
   ]
   static let address = [
     ProfileField("location", "Location"), ProfileField("address", "Address"),
