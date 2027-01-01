@@ -306,7 +306,7 @@ def resolve(question: Question, request: ApplyRequest) -> Resolution:
         if settings.heardFrom:
             return Resolution(settings.heardFrom, "setting")
         return _saved(label, request) or Resolution()
-    if _has(label, r"(previously|ever) (been )?(employed|worked|work)|referred|former employee"):
+    if _has(label, r"(previously|ever) (been )?(employed|worked|work)|\breferred|former employee"):
         if settings.previousEmployee == "no" and question.kind != "text":
             return Resolution("No", "setting")
         return _saved(label, request) or Resolution()

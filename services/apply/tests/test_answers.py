@@ -277,3 +277,9 @@ def test_choose(wanted: str, options: list[str], expected: str | int | None) -> 
     if isinstance(expected, int):
         expected = options[expected]
     assert choose(wanted, options) == expected
+
+
+@pytest.mark.parametrize("label", ["Preferred Name", "Preferred Name / Nickname"])
+def test_preferred_is_not_referred(label: str) -> None:
+    assert value(label, fields=FIELDS | {"preferredName": "Sammy"}) == "Sammy"
+    assert value("Preferred office", "select") is None
